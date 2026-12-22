@@ -11,6 +11,21 @@ void main() {
       expect(fidel.contains('ꬆ'), isTrue);
     });
 
+    test('Fidel to Latin round-trips Latin input', () {
+      for (final word in ['saro', 'Goofatho', 'pe7adii', 'ooratha caaquwa', 'shaashaa', 'na7a.']) {
+        final fidel = GofathoG2PTransliterator.latinToFidel(word);
+        expect(GofathoG2PTransliterator.fidelToLatin(fidel), equals(word.toLowerCase()));
+      }
+    });
+
+    test('Fidel to Latin reads Extended-A, glottal stop and punctuation', () {
+      expect(GofathoG2PTransliterator.fidelToLatin('ꬃ'), equals('tha'));
+      expect(GofathoG2PTransliterator.fidelToLatin('ዓ'), equals('7a'));
+      expect(GofathoG2PTransliterator.fidelToLatin('ሳሮ።'), equals('saro.'));
+      expect(GofathoG2PTransliterator.fidelToLatin(''), isEmpty);
+      expect(GofathoG2PTransliterator.fidelToLatin('abc 123'), equals('abc 123'));
+    });
+
     test('Decomposes Gofatho verbal suffixes accurately', () {
       final morph = GofathoG2PTransliterator.analyzeWordMorphemes('gakkidosona');
       expect(morph.length, greaterThanOrEqualTo(2));

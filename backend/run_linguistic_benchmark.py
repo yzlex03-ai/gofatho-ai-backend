@@ -35,7 +35,9 @@ if BASE_DIR not in sys.path:
 
 from build_test_db_fixture import build_test_sqlite_db
 
-TEST_DB_PATH = "/tmp/gofatho_test_fixture.sqlite"
+# Use the database the caller already chose (the test suite sets it); otherwise
+# fall back to the fixture built from the JSON corpus.
+TEST_DB_PATH = os.environ.get("GOFATHO_DB_PATH", "").strip() or "/tmp/gofatho_test_fixture.sqlite"
 if not os.path.exists(TEST_DB_PATH) or os.path.getsize(TEST_DB_PATH) < 100000:
     build_test_sqlite_db(TEST_DB_PATH, src_root=SRC_DIR)
 

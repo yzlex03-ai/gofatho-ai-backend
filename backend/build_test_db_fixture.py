@@ -101,13 +101,28 @@ def build_test_sqlite_db(db_path: str, src_root: Optional[str] = None) -> str:
             audio_mp3 TEXT
         );
 
+        -- Same columns as the shipped data/gofatho_ai_master.sqlite.
         CREATE TABLE IF NOT EXISTS verse_audio_clips (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            verse_id TEXT,
-            audio_rel_path TEXT,
+            clip_id TEXT,
+            book_id TEXT,
+            book_name_lat TEXT,
+            book_name_fidel TEXT,
+            book_name_en TEXT,
+            chapter INTEGER,
+            verse INTEGER,
+            mp3_filename TEXT,
             start_sec REAL,
             end_sec REAL,
-            duration_sec REAL
+            duration_sec REAL,
+            byte_start INTEGER,
+            byte_end INTEGER,
+            webaudio_js_call TEXT,
+            gofatho_latin TEXT,
+            gofatho_fidel TEXT,
+            english_translation TEXT,
+            amharic_translation TEXT,
+            phrases_json TEXT
         );
 
         CREATE TABLE IF NOT EXISTS phrase_audio_segments (
@@ -116,13 +131,13 @@ def build_test_sqlite_db(db_path: str, src_root: Optional[str] = None) -> str:
             book_id TEXT,
             chapter INTEGER,
             verse INTEGER,
-            phrase_id INTEGER,
+            phrase_tag TEXT,
+            mp3_filename TEXT,
             start_sec REAL,
             end_sec REAL,
             duration_sec REAL,
-            gof_latin_slice TEXT,
-            gof_fidel_slice TEXT,
-            is_golden_slice INTEGER
+            gofatho_latin TEXT,
+            gofatho_fidel TEXT
         );
 
         CREATE TABLE IF NOT EXISTS interlinear_sentences (

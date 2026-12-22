@@ -23,6 +23,7 @@ from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
 from morphological_analyzer import GofathoMorphologicalAnalyzer, GofathoScriptTransliterator
+import supplementary_tables
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -596,7 +597,13 @@ def health_check():
         cur = conn.cursor()
         for tbl in core_tables:
             try:
-                counts[tbl] = cur.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
+                if tbl in supplementary_tables.SUPPLEMENTARY_TABLES:
+                    counts[tbl] = supplementary_tables.count_rows(conn, tbl)
+                elif tbl == "interlinear_sentences" and not supplementary_tables.table_exists(conn, tbl):
+                    # The shipped database keeps these sentences in `parallel_corpus`.
+                    counts[tbl] = cur.execute("SELECT COUNT(*) FROM parallel_corpus").fetchone()[0]
+                else:
+                    counts[tbl] = cur.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
             except Exception:
                 counts[tbl] = 0
         conn.close()
@@ -904,8 +911,9 @@ def search_meeze_exercises(
     """
     params: List[Any] = []
     if grade in (8, 9, 10):
-        sql += " AND grade = ?"
-        params.append(grade)
+        # The shipped database stores the grade as text ("Grade 8"); the fixture as a number.
+        sql += " AND (grade = ? OR grade = ?)"
+        params.extend([grade, f"Grade {grade}"])
     if section_type.strip():
         sql += " AND exercise_type LIKE ?"
         params.append(f"%{section_type.strip()}%")
@@ -927,22 +935,27 @@ def get_chapter_audio_alignment(
 ):
     conn = get_db()
     cur = conn.cursor()
+    # Columns follow the shipped database; the aliases keep the response keys unchanged.
     verses = cur.execute(
         """
-        SELECT v.verse_id, v.verse, v.gof_latin, v.gof_fidel, v.amh_fidel, v.eng_web,
-               c.audio_rel_path, c.start_sec, c.end_sec, c.duration_sec
+        SELECT v.book_id || '.' || v.chapter || '.' || v.verse AS verse_id, v.verse,
+               v.gofatho_latin AS gof_latin, v.gofatho_fidel AS gof_fidel,
+               v.amharic_translation AS amh_fidel, v.english_translation AS eng_web,
+               c.mp3_filename AS audio_rel_path, c.start_sec, c.end_sec, c.duration_sec
         FROM bible_verses v
-        LEFT JOIN verse_audio_clips c ON v.verse_id = c.verse_id
+        LEFT JOIN verse_audio_clips c
+               ON c.book_id = v.book_id AND c.chapter = v.chapter AND CAST(c.verse AS TEXT) = CAST(v.verse AS TEXT)
         WHERE v.book_id = ? AND v.chapter = ?
-        ORDER BY v.verse ASC
+        ORDER BY CAST(v.verse AS INTEGER) ASC, v.id ASC
         """,
         (book_id.upper(), chapter),
     ).fetchall()
 
     phrases = cur.execute(
         """
-        SELECT segment_id, verse, phrase_id, start_sec, end_sec, duration_sec,
-               gof_latin_slice, gof_fidel_slice, is_golden_slice
+        SELECT segment_id, verse, phrase_tag AS phrase_id, start_sec, end_sec, duration_sec,
+               gofatho_latin AS gof_latin_slice, gofatho_fidel AS gof_fidel_slice,
+               mp3_filename AS audio_rel_path
         FROM phrase_audio_segments
         WHERE book_id = ? AND chapter = ?
         ORDER BY start_sec ASC
@@ -1021,9 +1034,11 @@ def hybrid_rag_translate(
         primary_tok = tokens[0]
         rows = cur.execute(
             """
-            SELECT verse_id, gof_latin, gof_fidel, amh_fidel, eng_web
+            SELECT book_id || '.' || chapter || '.' || verse AS verse_id,
+                   gofatho_latin AS gof_latin, gofatho_fidel AS gof_fidel,
+                   amharic_translation AS amh_fidel, english_translation AS eng_web
             FROM bible_verses
-            WHERE gof_latin LIKE ? OR eng_web LIKE ? OR amh_fidel LIKE ?
+            WHERE gofatho_latin LIKE ? OR english_translation LIKE ? OR amharic_translation LIKE ?
             LIMIT ?
             """,
             (f"%{primary_tok}%", f"%{primary_tok}%", f"%{primary_tok}%", req.top_k_rag),
@@ -1440,31 +1455,27 @@ def get_meeze_quiz_questions(
     limit: int = Query(30, ge=1, le=250),
 ):
     conn = get_db()
-    cur = conn.cursor()
-    sql = "SELECT * FROM meeze_quiz_bank WHERE 1=1"
-    params = []
-    if grade.strip():
-        sql += " AND grade_level = ?"
-        params.append(grade.strip())
-    if category.strip():
-        sql += " AND quiz_category LIKE ?"
-        params.append(f"%{category.strip()}%")
-    sql += " ORDER BY id ASC LIMIT ?"
-    params.append(limit)
-    rows = [dict(r) for r in cur.execute(sql, params).fetchall()]
+    rows = supplementary_tables.fetch_rows(conn, "meeze_quiz_bank")
     conn.close()
+    if grade.strip():
+        rows = [r for r in rows if (r.get("grade_level") or "") == grade.strip()]
+    if category.strip():
+        cat = category.strip().lower()
+        rows = [r for r in rows if cat in (r.get("quiz_category") or "").lower()]
+    rows = rows[:limit]
     return {"grade": grade, "category": category, "count": len(rows), "questions": rows}
 
 
 @app.post("/api/v1/quiz/grade")
 def grade_quiz_submission(req: QuizGradeRequest):
     conn = get_db()
-    cur = conn.cursor()
-    row = cur.execute("SELECT * FROM meeze_quiz_bank WHERE quiz_code = ?", (req.quiz_code,)).fetchone()
+    q = next(
+        (r for r in supplementary_tables.fetch_rows(conn, "meeze_quiz_bank") if r.get("quiz_code") == req.quiz_code),
+        None,
+    )
     conn.close()
-    if not row:
+    if not q:
         raise HTTPException(status_code=404, detail="Quiz question not found")
-    q = dict(row)
     is_correct = req.selected_option.strip().upper() == q["correct_option"].strip().upper()
     return {
         "quiz_code": req.quiz_code,
@@ -1489,8 +1500,7 @@ class OcrTranslateRequest(BaseModel):
 @app.get("/api/v1/ocr/samples")
 def list_ocr_sample_documents():
     conn = get_db()
-    cur = conn.cursor()
-    rows = [dict(r) for r in cur.execute("SELECT * FROM ocr_sample_documents ORDER BY id ASC").fetchall()]
+    rows = supplementary_tables.fetch_rows(conn, "ocr_sample_documents")
     conn.close()
     return {"count": len(rows), "documents": rows}
 
@@ -1990,8 +2000,11 @@ def search_pregenerated_fst_inflections(
     params = []
     if root_or_lemma.strip():
         lk = f"%{root_or_lemma.strip()}%"
+        # Roots are written with a trailing hyphen ("oott-"); surface forms never contain it.
+        stem = root_or_lemma.strip().rstrip("-") or root_or_lemma.strip()
+        sk = f"%{stem}%"
         sql += " AND (lower(root_or_lemma) LIKE lower(?) OR lower(surface_latin) LIKE lower(?))"
-        params.extend([lk, lk])
+        params.extend([lk, sk])
     if category.strip():
         sql += " AND lower(category_or_case) LIKE lower(?)"
         params.append(f"%{category.strip()}%")

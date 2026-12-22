@@ -135,6 +135,54 @@ class GofathoG2PTransliterator {
     return out.toString();
   }
 
+  /// Reverse table used by [fidelToLatin]. Built from the same tables as
+  /// [latinToFidel] (and in the same order as the backend's
+  /// `gofatho_fidel_to_latin`), so both directions stay in step.
+  static final Map<int, String> _fidelToLatinMap = _buildFidelToLatinMap();
+
+  static Map<int, String> _buildFidelToLatinMap() {
+    final map = <int, String>{};
+    void put(String fidel, String latin) => map[fidel.runes.first] = latin;
+
+    const fixed = {
+      '።': '.', '፣': ',', '፤': ';', '፦': ':',
+      'ዓ': '7a', 'ዑ': '7u', 'ዒ': '7i', 'ዔ': '7e', 'ዖ': '7o', 'ዕ': '7',
+      'አ': 'a', 'ኡ': 'u', 'ኢ': 'i', 'እ': 'e', 'ኦ': 'o',
+    };
+    fixed.forEach(put);
+
+    _digraphToFidel.forEach((digraph, entry) {
+      put(entry[0] as String, digraph);
+      (entry[1] as Map<String, String>).forEach((vowel, fidel) {
+        if (fidel.runes.length == 1) put(fidel, '$digraph$vowel');
+      });
+    });
+
+    // Single consonants come last, so where a digraph and a single consonant
+    // share a glyph (e.g. 'ጪ'), the single consonant wins, as in the backend.
+    _singleConsonantBase.forEach((consonant, base) {
+      map[base + 5] = consonant;
+      _vowelOffset.forEach((vowel, offset) => map[base + offset] = '$consonant$vowel');
+      // Printed Gofatho Fidel (e.g. the Bible text) also writes 'a' with the
+      // fourth order (ሳ for "sa"). latinToFidel never emits it, so this only
+      // widens what can be read back.
+      map.putIfAbsent(base + 3, () => '${consonant}a');
+    });
+    map.putIfAbsent('ኣ'.runes.first, () => 'a');
+    return map;
+  }
+
+  /// Converts Gofatho Ethiopic Fidel ('ኦራꬃ ጫቁዋ') back into Gofatho Latin.
+  /// Characters it does not know (spaces, digits, Latin letters) pass through.
+  static String fidelToLatin(String input) {
+    if (input.isEmpty) return '';
+    final out = StringBuffer();
+    for (final rune in input.runes) {
+      out.write(_fidelToLatinMap[rune] ?? String.fromCharCode(rune));
+    }
+    return out.toString();
+  }
+
   /// Decomposes a Gofatho word into root + derivational/inflectional morphemes
   static List<Map<String, String>> analyzeWordMorphemes(String word) {
     final clean = word.replaceAll(RegExp(r'[^a-zA-Z7ʔ]'), '').toLowerCase().replaceAll('ʔ', '7');

@@ -16,6 +16,7 @@ import urllib.request
 from typing import Dict, Any, Optional
 
 from morphological_analyzer import GofathoMorphologicalAnalyzer, GofathoScriptTransliterator
+import supplementary_tables
 
 
 class GofathoOcrVisionPipeline:
@@ -34,13 +35,17 @@ class GofathoOcrVisionPipeline:
         doc_hit = None
         try:
             conn = sqlite3.connect(self.db_path)
-            conn.row_factory = sqlite3.Row
-            cur = conn.cursor()
             if clean:
-                doc_hit = cur.execute(
-                    "SELECT * FROM ocr_sample_documents WHERE raw_ocr_text LIKE ? OR normalized_gof_latin LIKE ? LIMIT 1",
-                    (f"%{clean[:35]}%", f"%{gof_lat[:35]}%"),
-                ).fetchone()
+                # Same match as the old SQL LIKE: substring, case-insensitive.
+                raw_key, lat_key = clean[:35].lower(), gof_lat[:35].lower()
+                doc_hit = next(
+                    (
+                        d for d in supplementary_tables.fetch_rows(conn, "ocr_sample_documents")
+                        if raw_key in (d.get("raw_ocr_text") or "").lower()
+                        or lat_key in (d.get("normalized_gof_latin") or "").lower()
+                    ),
+                    None,
+                )
             conn.close()
         except sqlite3.OperationalError:
             doc_hit = None
