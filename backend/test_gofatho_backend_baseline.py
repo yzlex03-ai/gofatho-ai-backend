@@ -13,16 +13,62 @@ import tempfile
 import unittest
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SRC_DIR = os.path.join(BASE_DIR, "gofatho_v6_1_src")
-BACKEND_DIR = os.path.join(SRC_DIR, "backend")
+# Repository root (holds flutter_app/, data/, Dockerfile, .github/) and this backend folder.
+SRC_DIR = os.path.abspath(os.path.join(BASE_DIR, ".."))
+BACKEND_DIR = BASE_DIR
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+import contextlib
+import shutil
+
 from build_test_db_fixture import build_test_sqlite_db
 
-TEST_DB_PATH = "/tmp/gofatho_test_fixture.sqlite"
-build_test_sqlite_db(TEST_DB_PATH, src_root=SRC_DIR)
+# By default the suite runs against a throwaway copy of the database the server
+# actually ships with (data/gofatho_ai_master.sqlite), so every SQL query is
+# checked against the real tables. Set GOFATHO_TEST_DB=fixture to run against
+# the small fixture built from the JSON corpus instead.
+SHIPPED_DB_PATH = os.path.join(SRC_DIR, "data", "gofatho_ai_master.sqlite")
+if os.environ.get("GOFATHO_TEST_DB", "shipped") != "fixture" and os.path.exists(SHIPPED_DB_PATH):
+    TEST_DB_PATH = os.path.join(tempfile.gettempdir(), "gofatho_test_shipped_copy.sqlite")
+    shutil.copyfile(SHIPPED_DB_PATH, TEST_DB_PATH)
+else:
+    TEST_DB_PATH = "/tmp/gofatho_test_fixture.sqlite"
+    build_test_sqlite_db(TEST_DB_PATH, src_root=SRC_DIR)
 os.environ["GOFATHO_DB_PATH"] = TEST_DB_PATH
+
+FIXTURE_DB_PATH = "/tmp/gofatho_test_fixture.sqlite"
+_fixture_built = TEST_DB_PATH == FIXTURE_DB_PATH
+
+
+@contextlib.contextmanager
+def use_fixture_db():
+    """Runs a block against the JSON-built fixture instead of the shipped database.
+
+    Used by the curated linguistic benchmark and the RAG latency budget, which were
+    written for the fixture: the benchmark uses words the shipped dictionary does not
+    contain yet (e.g. keetta "house", tamaar- "learn"), and uncached lookups on the
+    larger shipped database take longer than the fixture's 10 ms budget.
+    """
+    global _fixture_built
+    if not _fixture_built:
+        build_test_sqlite_db(FIXTURE_DB_PATH, src_root=SRC_DIR)
+        _fixture_built = True
+    from gofatho_deep_rag_engine import GofathoDeepRAGEngine
+    previous = os.environ.get("GOFATHO_DB_PATH")
+    os.environ["GOFATHO_DB_PATH"] = FIXTURE_DB_PATH
+    srv.observability.reset_cache()
+    GofathoDeepRAGEngine._rrf_cache.clear()
+    try:
+        yield FIXTURE_DB_PATH
+    finally:
+        os.environ["GOFATHO_DB_PATH"] = previous if previous is not None else TEST_DB_PATH
+        srv.observability.reset_cache()
+        GofathoDeepRAGEngine._rrf_cache.clear()
+
+
+# The benchmark generator writes its JSON out; keep that out of the repo's data/.
+BENCHMARK_OUT_PATH = os.path.join(tempfile.mkdtemp(prefix="gofatho_bm_"), "gofatho_linguistic_benchmark_v1.json")
 os.environ["GOFATHO_ADMIN_API_KEY"] = "test-sprint1-admin-secret-key"
 os.environ["GOFATHO_RATE_LIMIT_PER_MIN"] = "60"
 
@@ -305,10 +351,11 @@ class TestFlutterAndroidSprint2Verification(unittest.TestCase):
 class TestLinguisticAndAntiHallucinationBenchmarkSprint3(unittest.TestCase):
     def test_versioned_linguistic_and_refusal_benchmark_achieves_100_percent(self):
         from run_linguistic_benchmark import generate_versioned_benchmark_dataset, evaluate_benchmark
-        bm_path = os.path.join(SRC_DIR, "data", "gofatho_linguistic_benchmark_v1.json")
-        bm = generate_versioned_benchmark_dataset(TEST_DB_PATH, bm_path)
-        self.assertGreaterEqual(bm["total_cases"], 80)
-        report = evaluate_benchmark(bm, TEST_DB_PATH)
+        bm_path = BENCHMARK_OUT_PATH
+        with use_fixture_db() as db_path:
+            bm = generate_versioned_benchmark_dataset(db_path, bm_path)
+            self.assertGreaterEqual(bm["total_cases"], 80)
+            report = evaluate_benchmark(bm, db_path)
         self.assertEqual(report["total_failed"], 0, f"Benchmark failures: {report['failures']}")
         self.assertEqual(report["overall_accuracy_pct"], 100.0)
         self.assertEqual(report["citation_validity_pct"], 100.0)
@@ -466,24 +513,26 @@ class TestPhaseEFTS5CachingAndObservability(unittest.TestCase):
     def test_rag_lru_cache_hits_and_sub_10ms_p95_latency(self):
         import time
         import sqlite3
-        conn = sqlite3.connect(TEST_DB_PATH)
-        conn.row_factory = sqlite3.Row
         queries = ["Saro pe7adii?", "lo77o na7a", "Goofatho doona qawosa", "dubbusha", "Entti timirtte keettaa bidosona"]
         latencies_ms = []
-        # Pass 1 (cache miss) + Pass 2 (cache hit)
-        for _ in range(2):
-            for q in queries:
-                t0 = time.perf_counter()
-                bundle = srv.retrieve_rag_bundle(conn, q, top_k=8)
-                elapsed_ms = (time.perf_counter() - t0) * 1000.0
-                latencies_ms.append(elapsed_ms)
-                self.assertIn("dictionary_matches", bundle)
-        conn.close()
+        with use_fixture_db() as db_path:
+            conn = sqlite3.connect(db_path)
+            conn.row_factory = sqlite3.Row
+            # Pass 1 (cache miss) + Pass 2 (cache hit)
+            for _ in range(2):
+                for q in queries:
+                    t0 = time.perf_counter()
+                    bundle = srv.retrieve_rag_bundle(conn, q, top_k=8)
+                    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                    latencies_ms.append(elapsed_ms)
+                    self.assertIn("dictionary_matches", bundle)
+            cache_hits = srv.observability.rag_cache_hits
+            conn.close()
 
         lats_sorted = sorted(latencies_ms)
         p95_ms = lats_sorted[int(len(lats_sorted) * 0.95)]
         self.assertLess(p95_ms, 10.0, f"Expected sub-10ms P95 RAG latency, got {p95_ms:.3f}ms")
-        self.assertGreaterEqual(srv.observability.rag_cache_hits, len(queries))
+        self.assertGreaterEqual(cache_hits, len(queries))
 
     def test_observability_middleware_sets_process_time_header_and_health_metrics(self):
         r1 = self.client.post("/api/v1/chat", json={"message": "Saro pe7adii?", "topic": "general"})
@@ -619,11 +668,12 @@ class TestPhaseGBenchmarkV11OmetoOralAndVoiceRescorer(unittest.TestCase):
 
     def test_versioned_linguistic_benchmark_v1_1_passes_all_105_cases(self):
         import run_linguistic_benchmark as rlb
-        bm_path = os.path.join(SRC_DIR, "data", "gofatho_linguistic_benchmark_v1.json")
-        bm = rlb.generate_versioned_benchmark_dataset(TEST_DB_PATH, bm_path)
-        self.assertIn(bm["version"], ("1.1.0", "1.2.0"))
-        self.assertGreaterEqual(bm["total_cases"], 105)
-        rep = rlb.evaluate_benchmark(bm, TEST_DB_PATH)
+        bm_path = BENCHMARK_OUT_PATH
+        with use_fixture_db() as db_path:
+            bm = rlb.generate_versioned_benchmark_dataset(db_path, bm_path)
+            self.assertIn(bm["version"], ("1.1.0", "1.2.0"))
+            self.assertGreaterEqual(bm["total_cases"], 105)
+            rep = rlb.evaluate_benchmark(bm, db_path)
         self.assertEqual(rep["total_passed"], bm["total_cases"])
         self.assertEqual(rep["total_failed"], 0)
         self.assertEqual(rep["citation_validity_pct"], 100.0)
@@ -674,7 +724,7 @@ class TestPhaseHConcurrencyFTS5SyncAndReleaseAudit(unittest.TestCase):
         import sqlite3
         conn = sqlite3.connect(TEST_DB_PATH)
         fts_hit = conn.execute(
-            "SELECT phrase_code, gofatho_latin FROM phrasebook_fts WHERE phrasebook_fts MATCH 'Sawla77i'"
+            "SELECT gofatho_latin FROM phrasebook_fts WHERE phrasebook_fts MATCH 'Sawla77i'"
         ).fetchall()
         conn.close()
         self.assertGreaterEqual(len(fts_hit), 1)
@@ -907,11 +957,12 @@ class TestPhaseKBenchmarkV12AndAdversarialGuardrails(unittest.TestCase):
 
     def test_versioned_linguistic_benchmark_v1_2_passes_all_127_cases(self):
         import run_linguistic_benchmark as rlb
-        bm_path = os.path.join(SRC_DIR, "data", "gofatho_linguistic_benchmark_v1.json")
-        bm = rlb.generate_versioned_benchmark_dataset(TEST_DB_PATH, bm_path)
-        self.assertEqual(bm["version"], "1.2.0")
-        self.assertEqual(bm["total_cases"], 127)
-        rep = rlb.evaluate_benchmark(bm, TEST_DB_PATH)
+        bm_path = BENCHMARK_OUT_PATH
+        with use_fixture_db() as db_path:
+            bm = rlb.generate_versioned_benchmark_dataset(db_path, bm_path)
+            self.assertEqual(bm["version"], "1.2.0")
+            self.assertEqual(bm["total_cases"], 127)
+            rep = rlb.evaluate_benchmark(bm, db_path)
         self.assertEqual(rep["total_passed"], 127)
         self.assertEqual(rep["total_failed"], 0)
         self.assertEqual(rep["citation_validity_pct"], 100.0)
@@ -973,6 +1024,69 @@ class TestPhaseLReleaseCandidateV622AndPhoneDeployerAudit(unittest.TestCase):
         r = self.client.post("/api/v1/morph/analyze_sentence", json={"sentence": "   "})
         self.assertEqual(r.status_code, 422)
 
+
+
+@unittest.skipUnless(TEST_DB_PATH != FIXTURE_DB_PATH, "needs the shipped database copy")
+class TestShippedDatabaseQueries(unittest.TestCase):
+    """Endpoints that used to fail with SQL errors against data/gofatho_ai_master.sqlite."""
+
+    def setUp(self):
+        os.environ["GOFATHO_DB_PATH"] = TEST_DB_PATH
+        srv.rate_limiter.reset()
+        self.client = TestClient(srv.app)
+
+    def test_translate_returns_bible_examples_from_shipped_columns(self):
+        r = self.client.post(
+            "/api/v1/translate",
+            json={"text": "Yesuus Kiristtoosa", "source_lang": "gof_Latn", "target_lang": "eng_Latn"},
+        )
+        self.assertEqual(r.status_code, 200)
+
+    def test_bible_audio_joins_verses_clips_and_phrase_slices(self):
+        r = self.client.get("/api/v1/bible/audio", params={"book_id": "MAT", "chapter": 1})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body["verse_count"], 25)
+        self.assertGreater(body["phrase_slice_count"], 0)
+        first = body["verses"][0]
+        self.assertEqual(first["verse_id"], "MAT.1.1")
+        self.assertTrue(first["gof_latin"])
+        self.assertTrue(first["audio_rel_path"].endswith(".mp3"))
+        self.assertIsNotNone(first["start_sec"])
+        self.assertEqual([v["verse"] for v in body["verses"][:3]], ["1", "2", "3"])
+
+    def test_quiz_and_grading_read_the_quiz_bank(self):
+        rq = self.client.get("/api/v1/quiz/meeze", params={"limit": 250})
+        self.assertEqual(rq.status_code, 200)
+        self.assertEqual(rq.json()["count"], 250)
+        rf = self.client.get("/api/v1/quiz/meeze", params={"grade": "Grade 9", "limit": 250})
+        self.assertTrue(all(q["grade_level"] == "Grade 9" for q in rf.json()["questions"]))
+        rg = self.client.post("/api/v1/quiz/grade", json={"quiz_code": "QZ-GEM-001", "selected_option": "A"})
+        self.assertEqual(rg.status_code, 200)
+        self.assertTrue(rg.json()["is_correct"])
+        r404 = self.client.post("/api/v1/quiz/grade", json={"quiz_code": "NO-SUCH", "selected_option": "A"})
+        self.assertEqual(r404.status_code, 404)
+
+    def test_ocr_samples_and_sample_match(self):
+        rs = self.client.get("/api/v1/ocr/samples")
+        self.assertEqual(rs.status_code, 200)
+        docs = rs.json()["documents"]
+        self.assertEqual(len(docs), 4)
+        rt = self.client.post("/api/v1/ocr/translate_image", json={"ocr_text_or_base64": docs[0]["raw_ocr_text"]})
+        self.assertEqual(rt.status_code, 200)
+        self.assertIn(docs[0]["english_translation"], str(rt.json()))
+
+    def test_meeze_grade_filter_and_fst_root_lookup(self):
+        rm = self.client.get("/api/v1/meeze", params={"grade": 8})
+        self.assertGreater(rm.json()["count"], 0)
+        ri = self.client.get("/api/v1/fst/inflect", params={"lemma": "oott-"})
+        self.assertGreater(ri.json()["count"], 0)
+
+    def test_health_counts_quiz_ocr_and_interlinear_rows(self):
+        counts = self.client.get("/api/v1/health").json()["database_counts"]
+        self.assertEqual(counts["meeze_quiz_bank"], 250)
+        self.assertEqual(counts["ocr_sample_documents"], 4)
+        self.assertGreater(counts["interlinear_sentences"], 0)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
