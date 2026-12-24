@@ -11,6 +11,13 @@ services:
         value: /app/data/gofatho_ai_master.sqlite
       - key: GOFATHO_RATE_LIMIT_PER_MIN
         value: 60
+      # Limits on Gemini calls paid with the server's GEMINI_API_KEY (see README_CLOUD_DEPLOY.md).
+      - key: GOFATHO_GEMINI_RATE_LIMIT_PER_MIN
+        value: 10
+      - key: GOFATHO_GEMINI_RATE_LIMIT_PER_DAY
+        value: 100
+      - key: GOFATHO_GEMINI_DAILY_CAP
+        value: 500
       - key: ALLOWED_ORIGINS
         value: https://gofatho-ai-backend-1.onrender.com,http://localhost:7860,http://127.0.0.1:7860,http://10.0.2.2:7860
       - key: GEMINI_API_KEY

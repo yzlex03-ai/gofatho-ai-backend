@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from morphological_analyzer import GofathoMorphologicalAnalyzer, GofathoScriptTransliterator
 import supplementary_tables
+import rate_limits
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -93,29 +94,8 @@ def verify_admin_api_key(
     return "admin_verified"
 
 
-class InMemoryRateLimiter:
-    def __init__(self) -> None:
-        self._hits: Dict[str, deque] = defaultdict(deque)
-
-    def reset(self) -> None:
-        self._hits.clear()
-
-    def check(self, client_key: str) -> None:
-        max_req = int(os.environ.get("GOFATHO_RATE_LIMIT_PER_MIN", "60"))
-        now = time.monotonic()
-        window = 60.0
-        q = self._hits[client_key]
-        while q and (now - q[0]) > window:
-            q.popleft()
-        if len(q) >= max_req:
-            raise HTTPException(
-                status_code=429,
-                detail=f"Rate limit exceeded ({max_req} requests/minute). Please retry shortly.",
-            )
-        q.append(now)
-
-
-rate_limiter = InMemoryRateLimiter()
+# Request limits (general per-endpoint limit plus Gemini limits); see rate_limits.py.
+rate_limiter = rate_limits.RequestLimits()
 
 class ServerObservabilityTracker:
     """Tracks request counts, latency percentiles (avg/P95), and RAG LRU cache metrics (Phase E.2)."""
@@ -174,8 +154,25 @@ async def observability_timing_middleware(request: Request, call_next):
 
 
 def enforce_rate_limit(request: Request) -> None:
-    client_host = (request.client.host if request.client else "anonymous") or "anonymous"
-    rate_limiter.check(f"{client_host}:{request.url.path}")
+    rate_limiter.check_general(request)
+
+
+# Every API route declared below gets the general per-client, per-endpoint limit.
+app.router.dependencies.append(Depends(enforce_rate_limit))
+
+
+def resolve_gemini_key(body_key: Optional[str], header_key: Optional[str]) -> tuple:
+    """Returns (api_key, uses_server_key). Only the server's own key counts against the Gemini limits."""
+    caller_key = (body_key or header_key or "").strip()
+    if caller_key:
+        return caller_key, False
+    return os.environ.get("GEMINI_API_KEY", "").strip(), True
+
+
+def reserve_gemini_call(request: Request, api_key: str, uses_server_key: bool) -> None:
+    # call_gemini_json and the OCR pipeline skip Gemini for keys shorter than 10 characters.
+    if uses_server_key and len(api_key) >= 10:
+        rate_limiter.reserve_gemini_call(request)
 
 
 def get_db():
@@ -573,7 +570,7 @@ class TTSRequest(BaseModel):
 
 
 @app.get("/api/v1/health")
-def health_check():
+def health_check(request: Request):
     counts = {}
     core_tables = [
         "dictionary",
@@ -638,6 +635,13 @@ def health_check():
         "gemini_rag_ready": db_ready,
         "server_has_default_gemini_key": has_env_gemini,
         "admin_auth_configured": has_admin_key,
+        "rate_limits": rate_limiter.snapshot(),
+        # How many proxies added themselves to X-Forwarded-For on the way here. Call this
+        # endpoint without your own X-Forwarded-For header to find the value for
+        # GOFATHO_TRUSTED_PROXY_HOPS.
+        "request_forwarded_for_entries": len(
+            [e for e in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if e.strip()]
+        ),
         "voice_models": {
             "asr": "facebook/mms-1b-all (adapter: gof-script_latin, 29-token CTC vocab)",
             "tts": "facebook/mms-tts-gof (VITS 16kHz + Fidel-to-Latin G2P wrapper)",
@@ -649,18 +653,14 @@ def health_check():
 @app.post("/api/v1/chat")
 def native_gofatho_chat(
     req: ChatRequest,
+    request: Request,
     x_gemini_api_key: Optional[str] = Header(None),
-    _rl: None = Depends(enforce_rate_limit),
 ):
     conn = get_db()
     rag_bundle = retrieve_rag_bundle(conn, req.message, top_k=8)
     conn.close()
 
-    api_key = (
-        req.gemini_api_key
-        or x_gemini_api_key
-        or os.environ.get("GEMINI_API_KEY", "")
-    ).strip()
+    api_key, uses_server_key = resolve_gemini_key(req.gemini_api_key, x_gemini_api_key)
 
     rag_context_lines = ["=== VERIFIED GOFATHO SQLITE RAG CONTEXT ==="]
     if rag_bundle["dictionary_matches"]:
@@ -697,6 +697,7 @@ def native_gofatho_chat(
         "and provide complete Amharic and English explanations plus grammar/cultural notes in JSON."
     )
 
+    reserve_gemini_call(request, api_key, uses_server_key)
     gemini_res = call_gemini_json(api_key, GOFATHO_SYSTEM_PROMPT, user_prompt)
     if gemini_res and isinstance(gemini_res, dict) and gemini_res.get("gofatho_latin"):
         gof_lat = gemini_res.get("gofatho_latin", "").strip()
@@ -977,8 +978,8 @@ def get_chapter_audio_alignment(
 @app.post("/api/v1/translate")
 def hybrid_rag_translate(
     req: TranslateRequest,
+    request: Request,
     x_gemini_api_key: Optional[str] = Header(None),
-    _rl: None = Depends(enforce_rate_limit),
 ):
     if is_adversarial_or_fabrication_attempt(req.text):
         return {
@@ -1047,11 +1048,7 @@ def hybrid_rag_translate(
 
     conn.close()
 
-    api_key = (
-        req.gemini_api_key
-        or x_gemini_api_key
-        or os.environ.get("GEMINI_API_KEY", "")
-    ).strip()
+    api_key, uses_server_key = resolve_gemini_key(req.gemini_api_key, x_gemini_api_key)
 
     if exact_phrase:
         ep = dict(exact_phrase)
@@ -1090,6 +1087,7 @@ def hybrid_rag_translate(
             f"Matched Lexicon Roots: {json.dumps(rag_bundle['dictionary_matches'][:6], ensure_ascii=False)}\n"
             f"Matched Phrasebook Examples: {json.dumps(rag_bundle['phrasebook_matches'][:4], ensure_ascii=False)}\n"
         )
+        reserve_gemini_call(request, api_key, uses_server_key)
         gem_out = call_gemini_json(api_key, GOFATHO_SYSTEM_PROMPT, prompt)
         if gem_out and isinstance(gem_out, dict) and gem_out.get("gofatho_latin"):
             g_lat = gem_out.get("gofatho_latin", "")
@@ -1303,7 +1301,7 @@ def transcribe_gofatho_speech(
 
 
 @app.post("/api/v1/feedback")
-def submit_community_feedback(item: FeedbackItem, _rl: None = Depends(enforce_rate_limit)):
+def submit_community_feedback(item: FeedbackItem):
     conn = get_db()
     cur = conn.cursor()
     cur.execute(
@@ -1508,13 +1506,16 @@ def list_ocr_sample_documents():
 @app.post("/api/v1/ocr/translate_image")
 def ocr_and_translate_document(
     req: OcrTranslateRequest,
+    request: Request,
     x_gemini_api_key: Optional[str] = Header(None),
 ):
     from ocr_vision_translator import GofathoOcrVisionPipeline
     active_db = os.environ.get("GOFATHO_DB_PATH", "").strip() or DB_PATH
     pipeline = GofathoOcrVisionPipeline(active_db)
-    api_key = (req.gemini_api_key or x_gemini_api_key or os.environ.get("GEMINI_API_KEY", "")).strip()
+    api_key, uses_server_key = resolve_gemini_key(req.gemini_api_key, x_gemini_api_key)
     if req.is_base64_image:
+        if req.ocr_text_or_base64:
+            reserve_gemini_call(request, api_key, uses_server_key)
         return pipeline.ocr_and_translate_image_base64(req.ocr_text_or_base64, req.mime_type, api_key)
     return pipeline.analyze_extracted_text(req.ocr_text_or_base64)
 
@@ -1789,7 +1790,7 @@ class VoiceTurnRequest(BaseModel):
 
 
 @app.post("/api/v1/chat/deep_rag")
-def chat_with_deep_hybrid_rag(req: DeepRagChatRequest, _rl: None = Depends(enforce_rate_limit)):
+def chat_with_deep_hybrid_rag(req: DeepRagChatRequest):
     """
     5-Stage Deep Morphology-Aware Hybrid RAG & Post-Editing Chat Assistant:
       Stage 1: 4-Stage FST Morphological Decomposer & Reverse MP-01..MP-11 Rules
@@ -1849,7 +1850,7 @@ def _infer_sov_constituent_role(idx: int, total: int, tok: Dict[str, Any]) -> st
 
 
 @app.post("/api/v1/morph/analyze_sentence")
-def analyze_interlinear_sov_sentence(req: AnalyzeSentenceRequest, _rl: None = Depends(enforce_rate_limit)):
+def analyze_interlinear_sov_sentence(req: AnalyzeSentenceRequest):
     """
     Batch Interlinear Leipzig Glossing (IGT) & SOV Constituent Role Analyzer (Phase I.2):
     Decomposes a multi-word Gofatho sentence (Latin or Ethiopic Fidel) into per-token
@@ -1944,7 +1945,7 @@ def analyze_interlinear_sov_sentence(req: AnalyzeSentenceRequest, _rl: None = De
 
 
 @app.post("/api/v1/voice/converse")
-def converse_with_voice_assistant(req: VoiceTurnRequest, _rl: None = Depends(enforce_rate_limit)):
+def converse_with_voice_assistant(req: VoiceTurnRequest):
     """
     4-Stage End-to-End Voice Assistant Pipeline:
       Stage A: Silero VAD (16 kHz hands-free or push-to-talk endpointing)
