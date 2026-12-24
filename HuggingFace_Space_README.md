@@ -31,3 +31,20 @@ This repository contains both:
 1. Push this folder to a GitHub repository.
 2. On [dashboard.render.com](https://dashboard.render.com), click **New -> Blueprint** and select your repository (`render.yaml` is detected automatically).
 3. Enter your `GEMINI_API_KEY` when prompted and click **Apply**.
+
+## Request limits (protects your Gemini key)
+
+The server limits how often each client can call it, so nobody can run up the bill on the server's `GEMINI_API_KEY`. Every limit answers **HTTP 429** with a `Retry-After` header when it is reached, and the app then falls back to its offline answers. Set these as environment variables (Render: *Environment*; Hugging Face: *Settings -> Variables and secrets*). Leave one unset to keep its default.
+
+| Variable | Default | What it limits |
+|---|---|---|
+| `GOFATHO_RATE_LIMIT_PER_MIN` | `60` | Requests per minute from one client to any one endpoint (the health check is never limited). |
+| `GOFATHO_GEMINI_RATE_LIMIT_PER_MIN` | `10` | Gemini calls per minute from one client, across chat, translate and photo OCR together. |
+| `GOFATHO_GEMINI_RATE_LIMIT_PER_DAY` | `100` | Gemini calls from one client in any 24 hours. |
+| `GOFATHO_GEMINI_DAILY_CAP` | `500` | Gemini calls from all clients together per day (resets at midnight UTC). `0` switches the server's key off. |
+| `GOFATHO_TRUSTED_PROXY_HOPS` | `0` | How many proxies sit in front of the server (see below). |
+
+- The Gemini limits count only calls paid with the server's own key. A user who enters their own key in the app is not counted.
+- **Client addresses behind a proxy:** Render and Hugging Face put proxies in front of the server, so by default every user looks like the same address and shares one allowance. To count each user separately, open `/api/v1/health` with a plain request (for example `curl https://<your-server>/api/v1/health`) and read `request_forwarded_for_entries`. Set `GOFATHO_TRUSTED_PROXY_HOPS` to that number. The server then reads the client address from that far from the right of `X-Forwarded-For`, which only the proxies write, so a client cannot fake it. Don't set it higher than that number. Leave Uvicorn's own `FORWARDED_ALLOW_IPS` setting unset, or the proxies would be counted twice.
+- The counters are kept in memory. They start again when the server restarts and are not shared if you run more than one copy of the server. The daily cap is still the most Gemini calls the server's key can make per day on one copy.
+- `/api/v1/health` shows the limits in force and `gemini_server_key_calls_today`.
