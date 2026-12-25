@@ -21,7 +21,7 @@ The project is still in development and has not been published on Google Play.
 
 - It does not record or recognise speech, and does not ask for the microphone.
 - It has no Bible recordings and no Gofa speech model. `flutter_app/assets/models/model.int8.onnx` is a 34 KB placeholder that the app does not include or use.
-- The `/api/v1/asr` endpoint returns a fixed sample sentence and `/api/v1/tts` returns text only. Neither handles sound.
+- The `/api/v1/asr` endpoint answers that speech to text is not available, and `/api/v1/tts` returns text only. Neither handles sound.
 
 ## About the data
 

@@ -79,7 +79,8 @@ class GofathoOcrVisionPipeline:
         image_base64: str,
         mime_type: str = "image/jpeg",
         gemini_api_key: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    ) -> Optional[Dict[str, Any]]:
+        """Reads a photo with Gemini. Returns None when the photo could not be read."""
         if gemini_api_key and len(gemini_api_key.strip()) >= 10 and image_base64:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={gemini_api_key.strip()}"
             prompt = (
@@ -118,5 +119,4 @@ class GofathoOcrVisionPipeline:
             except Exception as e:
                 print(f"[OCR Vision Fallback]: {e}")
 
-        # Fallback: analyze text directly
-        return self.analyze_extracted_text(image_base64)
+        return None

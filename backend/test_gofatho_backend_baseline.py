@@ -411,8 +411,8 @@ class TestSprint4FullQAAndSecurityAudit(unittest.TestCase):
         self.assertIn("fidel_representation", rt.json())
 
         ra = self.client.post("/api/v1/asr", params={"target_script": "both"})
-        self.assertEqual(ra.status_code, 200)
-        self.assertIn("transcript_gof_latin", ra.json())
+        self.assertEqual(ra.status_code, 501)
+        self.assertNotIn("transcript_gof_latin", ra.json())
 
     def test_bible_audio_and_ot_verses_endpoints(self):
         rb = self.client.get("/api/v1/bible/audio", params={"book_id": "GEN", "chapter": 1})

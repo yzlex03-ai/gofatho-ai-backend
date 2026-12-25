@@ -29,6 +29,9 @@ jobs:
       - name: Install the server's packages and the test client
         run: python -m pip install -r requirements.txt httpx
 
+      - name: Test the size limits and error messages
+        run: python -m unittest test_request_safety
+
       - name: Test against the database the server ships with
         run: python -m unittest test_gofatho_backend_baseline test_rate_limits test_data_labels
 

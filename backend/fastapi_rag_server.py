@@ -18,13 +18,16 @@ import urllib.error
 from collections import defaultdict, deque
 from typing import List, Optional, Dict, Any
 from fastapi import FastAPI, Query, HTTPException, Header, Depends, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
 from morphological_analyzer import GofathoMorphologicalAnalyzer, GofathoScriptTransliterator
 import supplementary_tables
 import rate_limits
+import request_safety as limits
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -62,6 +65,9 @@ _raw_origins = os.environ.get(
 ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
 _allow_wildcard = ALLOWED_ORIGINS == ["*"]
 
+# Added before the CORS middleware so that a refusal still carries the CORS headers.
+app.add_middleware(limits.RequestSizeLimitMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -69,6 +75,21 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-Admin-Api-Key", "X-Gemini-Api-Key"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def explain_invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": limits.validation_message(exc.errors())})
+
+
+@app.exception_handler(sqlite3.Error)
+async def explain_database_problem(_request: Request, exc: sqlite3.Error) -> JSONResponse:
+    print(f"[Database error] {type(exc).__name__}: {exc}")
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "The server cannot read its language data right now. Please try again later."},
+    )
+
 
 # ---------------------------------------------------------------------------
 # Security: Constant-Time Admin API Key Verification & Token-Bucket Rate Limiter
@@ -528,44 +549,44 @@ def call_gemini_json(
 
 
 class TranslateRequest(BaseModel):
-    text: str = Field(..., example="Entti timirtte keettaa bidosona.")
-    source_lang: str = Field("gof_Latn", description="gof_Latn | gof_Ethi | amh_Ethi | eng_Latn")
-    target_lang: str = Field("eng_Latn", description="gof_Latn | gof_Ethi | amh_Ethi | eng_Latn")
+    text: str = Field(..., max_length=limits.MAX_MESSAGE_CHARS, example="Entti timirtte keettaa bidosona.")
+    source_lang: str = Field("gof_Latn", max_length=limits.MAX_LABEL_CHARS, description="gof_Latn | gof_Ethi | amh_Ethi | eng_Latn")
+    target_lang: str = Field("eng_Latn", max_length=limits.MAX_LABEL_CHARS, description="gof_Latn | gof_Ethi | amh_Ethi | eng_Latn")
     top_k_rag: int = Field(5, ge=1, le=15)
-    gemini_api_key: Optional[str] = Field(None, description="Optional Google AI Studio Gemini API Key")
+    gemini_api_key: Optional[str] = Field(None, max_length=limits.MAX_KEY_CHARS, description="Optional Google AI Studio Gemini API Key")
 
 
 class ChatMessageItem(BaseModel):
-    role: str = Field("user", description="user | assistant")
-    text: str
+    role: str = Field("user", max_length=limits.MAX_LABEL_CHARS, description="user | assistant")
+    text: str = Field(..., max_length=limits.MAX_HISTORY_ITEM_CHARS)
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., example="Goofa wogan eko geloy waanidi oosettii? Explain in Gofatho, Amharic, and English.")
-    topic: str = Field("general", description="general | culture | curriculum | proverbs | grammar | daily")
-    history: List[ChatMessageItem] = Field(default_factory=list)
-    gemini_api_key: Optional[str] = Field(None, description="Optional Google AI Studio Gemini API Key")
+    message: str = Field(..., max_length=limits.MAX_MESSAGE_CHARS, example="Goofa wogan eko geloy waanidi oosettii? Explain in Gofatho, Amharic, and English.")
+    topic: str = Field("general", max_length=limits.MAX_LABEL_CHARS, description="general | culture | curriculum | proverbs | grammar | daily")
+    history: List[ChatMessageItem] = Field(default_factory=list, max_length=limits.MAX_HISTORY_ITEMS)
+    gemini_api_key: Optional[str] = Field(None, max_length=limits.MAX_KEY_CHARS, description="Optional Google AI Studio Gemini API Key")
 
 
 class TransliterateRequest(BaseModel):
-    text: str = Field(..., example="Ooratha Caaquwa - Yesuus Kiristtoosa")
-    direction: str = Field("auto", description="latin_to_fidel | fidel_to_latin | auto")
+    text: str = Field(..., max_length=limits.MAX_PAGE_CHARS, example="Ooratha Caaquwa - Yesuus Kiristtoosa")
+    direction: str = Field("auto", max_length=limits.MAX_LABEL_CHARS, description="latin_to_fidel | fidel_to_latin | auto")
 
 
 class FeedbackItem(BaseModel):
-    source_text: str
-    source_lang: str
-    suggested_gofatho_latin: str
-    suggested_gofatho_fidel: Optional[str] = None
-    suggested_amharic: Optional[str] = None
-    suggested_english: Optional[str] = None
-    contributor_woreda: Optional[str] = "Sawla"
-    notes: Optional[str] = None
+    source_text: str = Field(..., max_length=limits.MAX_NOTE_CHARS)
+    source_lang: str = Field(..., max_length=limits.MAX_LABEL_CHARS)
+    suggested_gofatho_latin: str = Field(..., max_length=limits.MAX_NOTE_CHARS)
+    suggested_gofatho_fidel: Optional[str] = Field(None, max_length=limits.MAX_NOTE_CHARS)
+    suggested_amharic: Optional[str] = Field(None, max_length=limits.MAX_NOTE_CHARS)
+    suggested_english: Optional[str] = Field(None, max_length=limits.MAX_NOTE_CHARS)
+    contributor_woreda: Optional[str] = Field("Sawla", max_length=limits.MAX_LABEL_CHARS)
+    notes: Optional[str] = Field(None, max_length=limits.MAX_NOTE_CHARS)
 
 
 class TTSRequest(BaseModel):
-    text: str = Field(..., example="Sarointta! Goofatho doona tamaariyaageetoo.")
-    script: str = Field("auto", description="latin | fidel | auto")
+    text: str = Field(..., max_length=limits.MAX_MESSAGE_CHARS, example="Sarointta! Goofatho doona tamaariyaageetoo.")
+    script: str = Field("auto", max_length=limits.MAX_LABEL_CHARS, description="latin | fidel | auto")
     speaking_rate: float = Field(1.0, ge=0.5, le=2.0)
 
 
@@ -643,9 +664,8 @@ def health_check(request: Request):
             [e for e in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if e.strip()]
         ),
         "voice_models": {
-            "asr": "facebook/mms-1b-all (adapter: gof-script_latin, 29-token CTC vocab)",
-            "tts": "facebook/mms-tts-gof (VITS 16kHz + Fidel-to-Latin G2P wrapper)",
-            "nmt": "google/gemini-2.5-flash + facebook/nllb-200-distilled-600M",
+            "asr": None,
+            "tts": None,
         },
     }
 
@@ -1273,31 +1293,22 @@ def synthesize_gofatho_speech(req: TTSRequest):
         req.text if is_fidel else transliterator.latin_to_fidel(req.text)
     )
     phoneme_tokens = list(latin_phonemic.lower().replace("ʔ", "7"))
+    # This server has no speech model: the answer is the text in both scripts, never sound.
     return {
-        "model": "facebook/mms-tts-gof (VITS 16kHz)",
+        "model": None,
+        "audio_available": False,
         "input_text": req.text,
         "normalized_latin_phonemic": latin_phonemic,
         "fidel_representation": fidel_display,
         "phoneme_token_count": len(phoneme_tokens),
-        "sample_rate_hz": 16000,
         "speaking_rate": req.speaking_rate,
-        "status": "ready_for_vits_waveform_synthesis",
+        "status": "text_only",
     }
 
 
 @app.post("/api/v1/asr")
-def transcribe_gofatho_speech(
-    audio_filename: str = Query("sample_Matthew_01_v01.mp3"),
-    target_script: str = Query("both", description="latin | fidel | both"),
-):
-    sample_latin = "Yesuus Kiristtoosa, Daawite na7aa, Abrahaame na7aa yeleta maxaafay hagaa."
-    sample_fidel = transliterator.latin_to_fidel(sample_latin)
-    return {
-        "model": "facebook/mms-1b-all (adapter: gof-script_latin)",
-        "audio_filename": audio_filename,
-        "transcript_gof_latin": sample_latin if target_script in ("latin", "both") else None,
-        "transcript_gof_fidel": sample_fidel if target_script in ("fidel", "both") else None,
-    }
+def transcribe_gofatho_speech():
+    raise HTTPException(status_code=501, detail="This server cannot turn speech into text yet.")
 
 
 @app.post("/api/v1/feedback")
@@ -1442,8 +1453,8 @@ def search_old_testament_verses(
 # PHASE 6A ENDPOINTS: INTERACTIVE GRADE 8-10 MEEZE & GEMINATION QUIZ ENGINE
 # =========================================================================
 class QuizGradeRequest(BaseModel):
-    quiz_code: str
-    selected_option: str = Field(..., description="A | B | C | D")
+    quiz_code: str = Field(..., max_length=limits.MAX_LABEL_CHARS)
+    selected_option: str = Field(..., max_length=limits.MAX_LABEL_CHARS, description="A | B | C | D")
 
 
 @app.get("/api/v1/quiz/meeze")
@@ -1489,10 +1500,12 @@ def grade_quiz_submission(req: QuizGradeRequest):
 # PHASE 7A ENDPOINTS: CAMERA PHOTO & DOCUMENT OCR TRANSLATOR
 # =========================================================================
 class OcrTranslateRequest(BaseModel):
-    ocr_text_or_base64: str = Field(..., description="Extracted page text or base64 image payload")
+    ocr_text_or_base64: str = Field(
+        ..., max_length=limits.MAX_IMAGE_BASE64_CHARS, description="Extracted page text or base64 image payload"
+    )
     is_base64_image: bool = Field(False)
-    mime_type: str = Field("image/jpeg")
-    gemini_api_key: Optional[str] = None
+    mime_type: str = Field("image/jpeg", pattern=limits.IMAGE_TYPE_PATTERN)
+    gemini_api_key: Optional[str] = Field(None, max_length=limits.MAX_KEY_CHARS)
 
 
 @app.get("/api/v1/ocr/samples")
@@ -1510,13 +1523,25 @@ def ocr_and_translate_document(
     x_gemini_api_key: Optional[str] = Header(None),
 ):
     from ocr_vision_translator import GofathoOcrVisionPipeline
+    if not req.ocr_text_or_base64.strip():
+        raise HTTPException(status_code=422, detail="'ocr_text_or_base64' cannot be empty.")
+    if not req.is_base64_image and len(req.ocr_text_or_base64) > limits.MAX_PAGE_CHARS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"'ocr_text_or_base64' is too long. A page of text can hold at most {limits.MAX_PAGE_CHARS:,} characters.",
+        )
     active_db = os.environ.get("GOFATHO_DB_PATH", "").strip() or DB_PATH
     pipeline = GofathoOcrVisionPipeline(active_db)
     api_key, uses_server_key = resolve_gemini_key(req.gemini_api_key, x_gemini_api_key)
     if req.is_base64_image:
-        if req.ocr_text_or_base64:
-            reserve_gemini_call(request, api_key, uses_server_key)
-        return pipeline.ocr_and_translate_image_base64(req.ocr_text_or_base64, req.mime_type, api_key)
+        # Only Gemini can read a photo. call_gemini_json skips keys shorter than 10 characters, and so does the OCR code.
+        if len(api_key) < 10:
+            raise HTTPException(status_code=503, detail="Reading photos is not set up on this server.")
+        reserve_gemini_call(request, api_key, uses_server_key)
+        result = pipeline.ocr_and_translate_image_base64(req.ocr_text_or_base64, req.mime_type, api_key)
+        if result is None:
+            raise HTTPException(status_code=502, detail="The photo could not be read. Please try again, or type the text.")
+        return result
     return pipeline.analyze_extracted_text(req.ocr_text_or_base64)
 
 
@@ -1525,9 +1550,9 @@ def ocr_and_translate_document(
 # (`Gofatho [gof] <-> Gamotho [gmv] <-> Dawuro [dwr] <-> Wolaytta [wal]`)
 # =========================================================================
 class OmetoConvertRequest(BaseModel):
-    text: str = Field(..., example="Entti ooratha haatha uyidosona.")
-    source_ometo: str = Field("gof", description="gof | gmv | dwr | wal")
-    target_ometo: str = Field("wal", description="gof | gmv | dwr | wal")
+    text: str = Field(..., max_length=limits.MAX_MESSAGE_CHARS, example="Entti ooratha haatha uyidosona.")
+    source_ometo: str = Field("gof", max_length=limits.MAX_LABEL_CHARS, description="gof | gmv | dwr | wal")
+    target_ometo: str = Field("wal", max_length=limits.MAX_LABEL_CHARS, description="gof | gmv | dwr | wal")
 
 
 @app.get("/api/v1/ometo/bridge")
@@ -1619,8 +1644,8 @@ def convert_across_ometo_cluster(req: OmetoConvertRequest):
 # =========================================================================
 class ApproveFeedbackRequest(BaseModel):
     feedback_id: int
-    reviewer_name: str = Field("Sawla Curriculum Elder / Teacher")
-    approved_domain: str = Field("Community Verified")
+    reviewer_name: str = Field("Sawla Curriculum Elder / Teacher", max_length=limits.MAX_LABEL_CHARS)
+    approved_domain: str = Field("Community Verified", max_length=limits.MAX_LABEL_CHARS)
 
 
 @app.get("/api/v1/admin/feedback_queue")
@@ -1775,18 +1800,19 @@ voice_pipeline = GofathoVoiceAssistantPipeline(DB_PATH)
 
 
 class DeepRagChatRequest(BaseModel):
-    query_text: str = Field(..., description="User message or question in Gofatho (Latin/Fidel), Amharic, or English")
+    query_text: str = Field(..., max_length=limits.MAX_MESSAGE_CHARS, description="User message or question in Gofatho (Latin/Fidel), Amharic, or English")
     assistant_mode: str = Field(
         "chat_assistant",
+        max_length=limits.MAX_LABEL_CHARS,
         description="Mode: chat_assistant | fst_morph_tutor | curriculum_coach | oral_lit_guide | hybrid_translator",
     )
-    session_id: str = Field("gof_chat_sess_001", description="Multi-turn conversation session ID")
+    session_id: str = Field("gof_chat_sess_001", max_length=limits.MAX_LABEL_CHARS, description="Multi-turn conversation session ID")
 
 
 class VoiceTurnRequest(BaseModel):
-    raw_transcript: str = Field(..., description="Raw spoken Gofatho/Amharic/English transcript from Meta MMS-1B CTC or mic")
-    session_id: str = Field("gof_voice_sess_001", description="Voice assistant conversation session ID")
-    vad_mode: str = Field("silero_handsfree_16khz", description="VAD mode: silero_handsfree_16khz | push_to_talk")
+    raw_transcript: str = Field(..., max_length=limits.MAX_MESSAGE_CHARS, description="Raw spoken Gofatho/Amharic/English transcript from Meta MMS-1B CTC or mic")
+    session_id: str = Field("gof_voice_sess_001", max_length=limits.MAX_LABEL_CHARS, description="Voice assistant conversation session ID")
+    vad_mode: str = Field("silero_handsfree_16khz", max_length=limits.MAX_LABEL_CHARS, description="VAD mode: silero_handsfree_16khz | push_to_talk")
 
 
 @app.post("/api/v1/chat/deep_rag")
@@ -1829,7 +1855,7 @@ def analyze_sentence_with_fst(
 
 
 class AnalyzeSentenceRequest(BaseModel):
-    sentence: str = Field(..., description="Gofatho sentence in Latin or Ethiopic Extended-A Fidel script")
+    sentence: str = Field(..., max_length=limits.MAX_MESSAGE_CHARS, description="Gofatho sentence in Latin or Ethiopic Extended-A Fidel script")
 
 
 def _infer_sov_constituent_role(idx: int, total: int, tok: Dict[str, Any]) -> str:
