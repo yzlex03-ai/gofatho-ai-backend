@@ -144,7 +144,7 @@ class _QuizOcrOmetoScreenState extends State<QuizOcrOmetoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const tabs = ['FST Paradigms', 'Meeze Quiz', 'Ometo Bridge', 'Fidel & OCR'];
+    const tabs = ['FST Paradigms', 'Meeze Quiz', 'Ometo Bridge', 'Fidel writer'];
     return Column(
       children: [
         Padding(
@@ -382,7 +382,7 @@ class _QuizOcrOmetoScreenState extends State<QuizOcrOmetoScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        const Text('📷 Dual-Script Ethiopic Extended-A Fidel & Morpheme Scanner',
+        const Text('Write Gofa in Fidel letters',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         TextField(

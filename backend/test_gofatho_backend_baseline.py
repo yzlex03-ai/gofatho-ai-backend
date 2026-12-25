@@ -304,7 +304,17 @@ class TestFlutterAndroidSprint2Verification(unittest.TestCase):
             dart_code = f.read()
         self.assertNotIn("SystemSound.play(SystemSoundType.click)", dart_code)
         self.assertIn("MethodChannel('et.gofazone.gofatho_ai/speech')", dart_code)
-        self.assertIn("inspectBundledOnnxModelStatus", dart_code)
+        # Reading aloud happens on the phone: the text must not be sent anywhere.
+        self.assertNotIn("package:http", dart_code)
+
+    def test_flutter_sends_the_users_gemini_key_only_to_google(self):
+        p = os.path.join(SRC_DIR, "flutter_app", "lib", "services", "api_sync_service.dart")
+        with open(p, encoding="utf-8") as f:
+            dart_code = f.read()
+        self.assertNotIn("X-Gemini-Api-Key", dart_code)
+        self.assertNotIn("gemini_api_key", dart_code)
+        self.assertNotIn("?key=", dart_code)
+        self.assertEqual(dart_code.count("'x-goog-api-key'"), 1)
 
     def test_kotlin_main_activity_implements_android_tts_method_channel(self):
         p = os.path.join(

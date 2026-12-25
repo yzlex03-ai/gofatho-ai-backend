@@ -6,11 +6,11 @@ import '../services/database_service.dart';
 import '../services/g2p_transliterator.dart';
 import '../services/speech_service.dart';
 
-/// 4-Mode Offline Linguistic Hub (v6.2.1):
-/// 1. 1,334 Trilingual Gofatho–English–Amharic Lexicon
-/// 2. 2,072 Everyday Conversational Phrasebook
-/// 3. 1,305 Grade 8–10 Textbook Meeze & Barkketho Oysha Exercises
-/// 4. 75 Consonant Gemination Minimal Pairs (`Minniyaanne Leppiya Qaalata`)
+/// Offline word lists, each searchable:
+/// 1. Gofa–English dictionary (some entries also have Amharic)
+/// 2. Phrases and textbook sentences
+/// 3. Grade 8–10 textbook exercises (Meeze)
+/// 4. Gemination minimal pairs (`Minniyaanne Leppiya Qaalata`)
 class DictionaryAndPhrasebookScreen extends StatefulWidget {
   final GofathoLocalizations i18n;
   const DictionaryAndPhrasebookScreen({super.key, required this.i18n});
@@ -93,7 +93,7 @@ class _DictionaryAndPhrasebookScreenState extends State<DictionaryAndPhrasebookS
             Icon(Icons.search_off_rounded, size: 48, color: cs.outline),
             const SizedBox(height: 12),
             Text(
-              'No verified $categoryName matched "$_searchQuery"',
+              'No $categoryName matched "$_searchQuery"',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
@@ -128,10 +128,10 @@ class _DictionaryAndPhrasebookScreenState extends State<DictionaryAndPhrasebookS
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
           child: SegmentedButton<int>(
             segments: const [
-              ButtonSegment(value: 0, icon: Icon(Icons.book, size: 15), label: Text('Lexicon (1,334)')),
-              ButtonSegment(value: 1, icon: Icon(Icons.forum, size: 15), label: Text('Phrases (2,072)')),
-              ButtonSegment(value: 2, icon: Icon(Icons.school, size: 15), label: Text('Meeze (1,305)')),
-              ButtonSegment(value: 3, icon: Icon(Icons.graphic_eq, size: 15), label: Text('Gemination (75)')),
+              ButtonSegment(value: 0, icon: Icon(Icons.book, size: 15), label: Text('Dictionary')),
+              ButtonSegment(value: 1, icon: Icon(Icons.forum, size: 15), label: Text('Phrases')),
+              ButtonSegment(value: 2, icon: Icon(Icons.school, size: 15), label: Text('Meeze')),
+              ButtonSegment(value: 3, icon: Icon(Icons.graphic_eq, size: 15), label: Text('Gemination')),
             ],
             selected: {_activeSubTab},
             onSelectionChanged: (s) => setState(() => _activeSubTab = s.first),
@@ -158,12 +158,12 @@ class _DictionaryAndPhrasebookScreenState extends State<DictionaryAndPhrasebookS
                           )
                         : null,
                     hintText: _activeSubTab == 0
-                        ? 'Search 1,334 Gofatho, English, or Amharic words...'
+                        ? 'Search Gofa, English or Amharic words...'
                         : _activeSubTab == 1
-                            ? 'Search 2,072 everyday Gofatho phrases...'
+                            ? 'Search Gofa phrases and sentences...'
                             : _activeSubTab == 2
-                                ? 'Search 1,305 Grade 8–10 Meeze exercises...'
-                                : 'Search 75 Leppiya vs. Minniyaa minimal pairs...',
+                                ? 'Search Grade 8–10 Meeze exercises...'
+                                : 'Search Leppiya vs. Minniyaa minimal pairs...',
                     isDense: true,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   ),
