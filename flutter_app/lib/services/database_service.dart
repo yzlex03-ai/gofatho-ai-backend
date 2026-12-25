@@ -4,10 +4,9 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import '../models/gofatho_models.dart';
 
-/// Offline-First SQLite FTS5 & On-Device RAG Engine for Gofatho AI iOS & Android App.
-/// Serves 1,334 lexicon headwords, 2,072 everyday conversational phrases,
-/// 1,305 Grade 8–10 Meeze curriculum exercises, 7,931 quad-parallel Bible verses,
-/// and 22,017 sub-verse WebAudio karaoke phrase slices.
+/// Reads the SQLite database bundled with the app: dictionary, phrasebook,
+/// textbook exercises, New Testament, grammar tables and the user's own suggestions.
+/// Searches are plain LIKE queries (the FTS5 tables are used by the server only).
 class GofathoDatabaseService {
   static final GofathoDatabaseService instance = GofathoDatabaseService._internal();
   GofathoDatabaseService._internal();
@@ -51,8 +50,7 @@ class GofathoDatabaseService {
     return stem;
   }
 
-  /// On-Device SQLite Multi-Table RAG Retrieval (<5ms on Android):
-  /// Searches across `dictionary` (1,334), `everyday_phrasebook` (2,072), and `curriculum_meeze_exercises` (1,305)
+  /// Finds dictionary entries, phrases and textbook exercises that match any word of the query.
   Future<Map<String, dynamic>> retrieveLocalRagBundle(String queryText) async {
     final db = await database;
     final cleanQ = queryText.trim();
@@ -134,7 +132,7 @@ class GofathoDatabaseService {
     };
   }
 
-  /// Searches the 1,334 Trilingual Gofatho-English-Amharic Lexicon
+  /// Searches the dictionary.
   Future<List<DictionaryEntry>> searchDictionary({String query = '', String domain = '', int limit = 80}) async {
     final db = await database;
     final q = query.trim();
@@ -162,7 +160,7 @@ class GofathoDatabaseService {
     return rows.map((r) => DictionaryEntry.fromMap(r)).toList();
   }
 
-  /// Searches the 2,072 Everyday Gofatho Conversational Phrases across 10 Domains
+  /// Searches the phrasebook.
   Future<List<EverydayPhrase>> searchPhrasebook({String query = '', String domain = '', int limit = 100}) async {
     final db = await database;
     final q = query.trim();
@@ -190,7 +188,7 @@ class GofathoDatabaseService {
     return rows.map((r) => EverydayPhrase.fromMap(r)).toList();
   }
 
-  /// Searches the 1,305 Authentic Textbook Meeze & Barkketho Oysha Exercises (Grades 8, 9 & 10)
+  /// Searches the Grade 8, 9 and 10 textbook exercises.
   Future<List<MeezeExercise>> searchMeezeExercises({String query = '', String grade = '', int limit = 100}) async {
     final db = await database;
     final q = query.trim();
@@ -218,7 +216,7 @@ class GofathoDatabaseService {
     return rows.map((r) => MeezeExercise.fromMap(r)).toList();
   }
 
-  /// Loads Synchronized Verse-Level & Sub-Verse Phrase WebAudio Clips for any of the 260 NT Chapters
+  /// Loads the verses of one New Testament chapter.
   Future<List<VerseAudioClip>> getChapterAudioClips(String bookId, int chapter) async {
     final db = await database;
     final rows = await db.query(

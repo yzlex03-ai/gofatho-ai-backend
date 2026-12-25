@@ -1,5 +1,5 @@
 name: gofatho_ai
-description: Pure Gofatho AI v6.2.1+22 — Offline FTS5 Dictionary (1,698), Everyday Phrasebook (2,072), Grade 8-10 Meeze & Curriculum (28 Chapters), Forward FST Inflection Tutor (3,480 Forms), Synchronized WebAudio Karaoke Bible (8,163 Verses / 22,017 Slices) & Sherpa-ONNX Voice Assistant.
+description: Gofatho AI, an offline-first Gofa language app with a dictionary, phrasebook, textbook exercises, word forms, New Testament reader, translator and AI chat.
 publish_to: 'none'
 version: 6.2.2+23
 
@@ -24,7 +24,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/gofatho_ai_master.sqlite
-    - assets/models/vocab_mms_asr_gof.json
-    - assets/models/tokens_mms_tts_gof.txt
-    - assets/models/lexicon.txt
-    - assets/models/model_manifest.json

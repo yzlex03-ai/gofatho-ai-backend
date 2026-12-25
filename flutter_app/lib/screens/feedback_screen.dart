@@ -69,7 +69,7 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
                   await _loadFeedback();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Synced $count pending field corrections to FastAPI v3.0!')),
+                      SnackBar(content: Text('Sent $count suggestions')),
                     );
                   }
                 },
@@ -103,7 +103,7 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
                             icon: const Icon(Icons.copy_all_outlined, size: 18),
                             onPressed: () async {
                               await Clipboard.setData(ClipboardData(
-                                text: '[${fb.feedbackCode} - ${fb.woredaDialect}] Source: ${fb.sourceText} -> Verified Gofatho: ${fb.suggestedCorrection} (${fb.fidelScript})',
+                                text: '[${fb.feedbackCode} - ${fb.woredaDialect}] Source: ${fb.sourceText} -> Suggested Gofa: ${fb.suggestedCorrection} (${fb.fidelScript})',
                               ));
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -117,7 +117,7 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
                       const SizedBox(height: 6),
                       Text('Source: ${fb.sourceText}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
                       const SizedBox(height: 4),
-                      Text('✅ Verified Gofatho: ${fb.suggestedCorrection}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                      Text('Suggested Gofa: ${fb.suggestedCorrection}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                       Text('Fidel: ${fb.fidelScript}', style: const TextStyle(fontSize: 14, color: Colors.indigo)),
                       if (fb.linguisticNote.isNotEmpty) ...[
                         const SizedBox(height: 4),

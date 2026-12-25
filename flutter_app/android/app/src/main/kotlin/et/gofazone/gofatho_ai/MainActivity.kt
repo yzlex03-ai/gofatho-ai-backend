@@ -20,7 +20,6 @@ class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             ttsReady = true
-            tts?.language = Locale.US
         }
     }
 
@@ -32,12 +31,23 @@ class MainActivity : FlutterActivity(), TextToSpeech.OnInitListener {
                     "speakText" -> {
                         val text = call.argument<String>("text") ?: ""
                         val rate = (call.argument<Double>("rate") ?: 1.0).toFloat()
+                        // No phone has a Gofa voice, so Gofa in Latin letters is read by the
+                        // English voice. Amharic is read only if an Amharic voice is installed.
+                        val locale = Locale.forLanguageTag(call.argument<String>("locale") ?: "en-US")
                         if (!ttsReady || tts == null) {
                             result.success(
                                 mapOf(
                                     "status" to "tts_unavailable",
                                     "spoken" to false,
                                     "note" to "Android TextToSpeech engine is not initialized on this device."
+                                )
+                            )
+                        } else if ((tts?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED) < TextToSpeech.LANG_AVAILABLE) {
+                            result.success(
+                                mapOf(
+                                    "status" to "voice_not_installed",
+                                    "spoken" to false,
+                                    "note" to "No text-to-speech voice for ${locale.toLanguageTag()} on this device."
                                 )
                             )
                         } else {

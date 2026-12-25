@@ -1,29 +1,76 @@
-# Google Play Console Store Listing — Gofatho AI (Goofatho Doona)
+# Google Play listing for Gofatho AI (draft)
 
-## 1. App Identity & Package Metadata (Milestone 5.2)
-- **App Name**: Gofatho AI: Gofa Translator & Bible
-- **Package ID (`applicationId`)**: `et.gofazone.gofatho_ai`
-- **Version**: `1.4.0` (`versionCode 5`)
-- **Minimum Android SDK**: Android 6.0 Marshmallow (`API 23`) — Target SDK: Android 14 (`API 34`)
-- **Primary Category**: Education / Books & Reference
-- **Content Rating**: Everyone
+Describe only what the released app does. When a feature changes, change this file in the same pull request.
 
-## 2. Short Description (80 chars max)
-Offline Gofatho–Amharic–English translator, dictionary, audio Bible & voice AI.
+## Before submitting
 
-## 3. Full Description (Trilingual: English, Amharic & Gofatho)
+- [ ] Written permission for the New Testament text, the dissertation data and the textbook material. Remove whatever is not permitted, from the app and from this listing.
+- [ ] Developer name and contact address in `PRIVACY_POLICY.md`, and the policy on a public web address.
+- [ ] A release signing key, stored as repository secrets.
+- [ ] The Android target level that Google Play currently requires. The app targets 34 today.
+- [ ] A fluent speaker has checked the Amharic text below and written the Gofa text.
+- [ ] Screenshots from the version being submitted.
+
+## App details
+
+| Field | Text |
+|---|---|
+| App name (30 characters at most) | `Gofatho AI: Gofa Translator` |
+| Package | `et.gofazone.gofatho_ai` |
+| Category | Education |
+| Contains ads | No |
+| In-app purchases | No |
+| Oldest Android version | 5.0 (API 21) |
+
+The version number is in `flutter_app/pubspec.yaml`.
+
+## Short description (80 characters at most)
+
+`Gofa dictionary, phrases, grammar and translator. Much of it works offline.`
+
+## Full description
 
 ### English
-**Gofatho AI (Goofatho Doona)** is the first offline-capable AI translator, trilingual dictionary, everyday phrasebook, and synchronized dual-script Audio Bible built for the **Gofatho language (`ISO 639-3: gof`)** spoken across the Gofa Zone (Sawula, Bulqi, Laha, Beto, Melo Koza, Demba Gofa, Zala, Geze Gofa, and Oyda) in South Ethiopia.
 
-- **6-Way Bi-Directional Translator**: Translate between **Gofatho (Latin)**, **Gofatho (Ethiopic Fidel `ኦራꬃ ጫቁዋ`)**, **Amharic (`አማርኛ`)**, and **English** with live morphological breakdowns.
-- **100% Offline SQLite FTS5 Lexicon & Everyday Phrasebook**: Instant search across **1,334 verified dictionary headwords** and **120 everyday conversational phrases** across 8 domains (Greetings, Market, Health/Clinic, Farming, School, Transport, Family, and Law).
-- **Synchronized Dual-Script Audio Bible**: Read and listen to all **27 New Testament books (260 chapters, 7,931 verses, and 22,017 sub-verse phrase audio clips)** with side-by-side Gofatho Latin, Fidel, Amharic, and English.
-- **Gofatho Voice AI (ASR & TTS)**: Powered by fine-tuned **Meta MMS-1B (`gof-script_latin`)** speech recognition preserving phonemic glottal stops (`7` = `/ʔ/`) and **Meta MMS-TTS VITS** neural speech synthesis.
-- **Community Field-Testing ("Suggest Better Translation")**: Submit and upvote dialect-aware corrections directly from your phone.
+Gofatho AI helps you read, learn and look up Gofa (Gofatho), the language of the Gofa Zone in South Ethiopia.
 
-### አማርኛ (Amharic)
-**ጎፋቶ ኤአይ (Goofatho Doona)** ለጎፋ ዞን (ሳውላ፣ ቡልቂ፣ ላሃ፣ ቤቶ፣ መሎ ኮዛ፣ ደምባ ጎፋ፣ ዛላ እና ኦይዳ) ማኅበረሰብ የተዘጋጀ የመጀመሪያው ያለ ኢንተርኔት (ኦፍላይን) የሚሠራ የጎፋኛ-አማርኛ-እንግሊዝኛ ተርጓሚ፣ መዝገበ ቃላት፣ የዕለት ተዕለት የንግግር መመሪያ እና የድምፅ መጽሐፍ ቅዱስ መተግበሪያ ነው።
+Works offline:
+- Dictionary with 1,519 Gofa–English entries, some also in Amharic
+- 120 everyday phrases in Gofa, Amharic and English, for greetings, the market, the clinic, farming, school, travel, family and public offices
+- Sentences and exercises from Grade 8 to 10
+- Word forms, analysed sentences and pairs of words that differ only in a long consonant
+- Gofa in Latin and Fidel letters, with a tool to change one into the other
+- The New Testament in Gofa
 
-### Goofatho Doona (Gofatho)
-**Gofatho AI** moobayle aaplikeshiney Goofatho, Amaarathonne Inggilizetho doonata birshshiyaa, intterneetiyaa baynna (offline) 1,334 qaala-birshshethaanne 120 galla-galla haasaya qaalata oykkiyaa, qassi 7,931 Ooratha Caaquwa xiqiseta cenggurssaaara nabbabiyaa miishsha.
+With internet:
+- A translator between Gofa, Amharic and English
+- An AI chat for questions about words, phrases and grammar
+- Send a better translation when you know one
+
+Good to know:
+- AI translations contain mistakes. Check anything important with a fluent speaker.
+- Many textbook sentences and all Bible verses have word-by-word help in English and Amharic, made by a program. It is not a full translation.
+- "Read aloud" uses your phone's own voice, which does not know Gofa.
+
+### Amharic (needs a check by a fluent speaker)
+
+ጎፋቶ ኤአይ (Goofatho Doona) የጎፋኛ-አማርኛ-እንግሊዝኛ ተርጓሚ፣ መዝገበ ቃላት እና የዕለት ተዕለት የንግግር መመሪያ መተግበሪያ ነው።
+
+### Gofa
+
+To be written by a fluent speaker. The earlier text was removed because it promised audio and gave wrong numbers.
+
+## Data safety form
+
+These answers match what the app does as of 25 December 2026. Read Google's definitions again when filling in the form.
+
+| Question | Answer |
+|---|---|
+| Does the app collect or share user data? | Yes |
+| Text typed in the translator and chat (*Other user-generated content*) | Collected to make the app work, not stored in the server's database. Passed to Google's Gemini API to write the answer. |
+| Translation suggestions (*Other user-generated content*) | Collected, optional, stored on the server |
+| Voice or sound recordings | Not collected |
+| Location, contacts, files, photos, device identifiers | Not collected |
+| Is data encrypted in transit? | Yes |
+| Can users ask for their data to be deleted? | Only once a contact address is in the privacy policy |
+| Is an account needed? | No |

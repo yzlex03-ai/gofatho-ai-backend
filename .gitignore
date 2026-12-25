@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Flutter and Android build output
+.dart_tool/
+.gradle/
+build/
+flutter_app/.flutter-plugins*
+flutter_app/android/local.properties
+
+# The Android signing key and its passwords must never be committed
+*.jks
+*.keystore
+key.properties
+
+# Local secrets
+.env

@@ -39,7 +39,9 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   @override
   void initState() {
     super.initState();
-    _runTranslation();
+    // The example above is built in, so nothing is translated until the user asks.
+    // This only wakes the server (no text is sent), which can take 35 seconds.
+    _api.checkCloudHealth();
   }
 
   @override
@@ -85,9 +87,8 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   }
 
   Future<void> _speakTranslationAloud() async {
-    final targetText = (_tgtLang.startsWith('gof') ? _inputCtrl.text : _translatedText).trim();
     final res = await _speech.speakGofathoOrTrilingual(
-      text: targetText,
+      text: _translatedText,
       langCode: _tgtLang,
     );
     if (!mounted) return;
@@ -164,14 +165,14 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Suggest Better Gofatho Translation (Milestone 5.1)',
+              'Suggest a better translation',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: corrCtrl,
               decoration: const InputDecoration(
-                labelText: 'Verified Translation / Orthography',
+                labelText: 'Your translation',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -205,7 +206,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
               width: double.infinity,
               child: FilledButton.icon(
                 icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Save to Offline Queue & Sync'),
+                label: const Text('Save'),
                 onPressed: () async {
                   await GofathoDatabaseService.instance.insertFeedbackOffline(
                     sourceText: _inputCtrl.text.trim(),
@@ -215,14 +216,14 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                     suggestedCorrection: corrCtrl.text.trim(),
                     fidelScript: GofathoG2PTransliterator.latinToFidel(corrCtrl.text.trim()),
                     woredaDialect: selectedWoreda,
-                    contributorRole: 'Native Speaker',
+                    contributorRole: 'App user',
                     domainCategory: 'Mobile Translator',
                     linguisticNote: noteCtrl.text.trim(),
                   );
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Saved correction to SQLite feedback queue!')),
+                      const SnackBar(content: Text('Saved on this phone. Open Feedback to send it.')),
                     );
                   }
                 },
@@ -338,7 +339,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
         if (_loading) ...[
           const SizedBox(height: 8),
           Text(
-            'Querying local SQLite FTS5 & Render Cloud RAG (${_api.baseUrl})...',
+            'Translating. The first request can take up to 35 seconds.',
             style: TextStyle(fontSize: 12, color: cs.primary),
           ),
         ],

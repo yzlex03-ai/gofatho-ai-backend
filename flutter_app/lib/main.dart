@@ -63,7 +63,7 @@ class _GofathoAIAppState extends State<GofathoAIApp> {
     );
 
     return MaterialApp(
-      title: 'Gofatho AI v6.2',
+      title: 'Gofatho AI',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
       theme: ThemeData(
@@ -136,10 +136,10 @@ class _GofathoAIAppState extends State<GofathoAIApp> {
           destinations: [
             NavigationDestination(icon: const Icon(Icons.translate), label: i18n.t('tab_translator')),
             NavigationDestination(icon: const Icon(Icons.menu_book), label: i18n.t('tab_dictionary')),
-            NavigationDestination(icon: const Icon(Icons.headphones), label: i18n.t('tab_audio_bible')),
-            NavigationDestination(icon: const Icon(Icons.mic), label: i18n.t('tab_assistant')),
+            NavigationDestination(icon: const Icon(Icons.auto_stories), label: i18n.t('tab_bible')),
+            NavigationDestination(icon: const Icon(Icons.chat_outlined), label: i18n.t('tab_assistant')),
             NavigationDestination(icon: const Icon(Icons.quiz_outlined), label: i18n.t('tab_quiz_fst')),
-            NavigationDestination(icon: const Icon(Icons.verified_user_outlined), label: i18n.t('tab_feedback')),
+            NavigationDestination(icon: const Icon(Icons.rate_review_outlined), label: i18n.t('tab_feedback')),
           ],
         ),
       ),

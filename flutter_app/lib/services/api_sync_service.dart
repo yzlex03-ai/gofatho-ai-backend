@@ -4,10 +4,13 @@ import '../models/gofatho_models.dart';
 import 'database_service.dart';
 import 'g2p_transliterator.dart';
 
-/// Unified 3-Mode Hybrid AI Engine for Gofatho AI (Android & iOS — v6.2):
-///   1. Option A (Direct On-Device SQLite RAG + Google Gemini 2.5 Flash API)
-///   2. Option B (Cloud FastAPI v6.2 Hybrid RAG Server at `https://gofatho-ai-backend-1.onrender.com`)
-///   3. Option C (100% Offline SQLite FTS5 RAG + Verified Morphological Synthesis with strict anti-hallucination uncertainty disclosure)
+/// Translation, chat and sentence analysis. Each request tries, in order:
+///   1. Google Gemini directly from the phone, if the user entered their own key.
+///   2. The Gofatho AI server (`https://gofatho-ai-backend-1.onrender.com`).
+///   3. The database on the phone, which says so when it has no answer.
+///
+/// The user's own Gemini key goes only to Google, never to the Gofatho AI server.
+/// PRIVACY_POLICY.md describes what each request sends: keep the two in step.
 class GofathoApiSyncService {
   static const String defaultProductionBackendUrl = 'https://gofatho-ai-backend-1.onrender.com';
   static const Duration renderColdStartTimeout = Duration(seconds: 35);
@@ -20,6 +23,14 @@ class GofathoApiSyncService {
     return instance;
   }
   GofathoApiSyncService._internal();
+
+  /// Returns a clean server address, or null if [input] is not an https address.
+  /// Plain http is refused because messages would travel unencrypted.
+  static String? normalizeServerUrl(String input) {
+    final uri = Uri.tryParse(input.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri.toString().replaceFirst(RegExp(r'/+$'), '');
+  }
 
   String baseUrl = defaultProductionBackendUrl;
   String geminiApiKey = '';
@@ -172,19 +183,19 @@ Always respond with a valid JSON object containing these exact keys:
 
     final sb = StringBuffer('=== VERIFIED ON-DEVICE GOFATHO SQLITE RAG CONTEXT ===\n');
     if (dictList.isNotEmpty) {
-      sb.writeln('[1. Matched Lexicon Roots (1,334 Dictionary)]:');
+      sb.writeln('[1. Matched Dictionary Entries]:');
       for (final d in dictList) {
         sb.writeln('  • [LEX-${d.id}] ${d.headword} (${d.pos}): EN="${d.english}" | AM="${d.amharic}" | Source="${d.source}"');
       }
     }
     if (phraseList.isNotEmpty) {
-      sb.writeln('[2. Matched Everyday Conversational Phrases (2,072 Phrasebook)]:');
+      sb.writeln('[2. Matched Phrasebook Entries]:');
       for (final p in phraseList) {
         sb.writeln('  • [${p.phraseCode} - ${p.domain}] GOF="${p.gofathoLatin}" (${p.gofathoFidel}) | AM="${p.amharic}" | EN="${p.english}"');
       }
     }
     if (meezeList.isNotEmpty) {
-      sb.writeln('[3. Matched Grade 8-10 Goofatho Doona Textbook & Cultural Notes (1,305 Meeze)]:');
+      sb.writeln('[3. Matched Grade 8-10 Goofatho Doona Textbook Exercises]:');
       for (final m in meezeList) {
         sb.writeln('  • [${m.exerciseCode} - ${m.grade} Ch.${m.chapterNum} - ${m.chapterTitleGofatho}] ${m.gofathoPromptLatin} | AM="${m.amharicTranslation}" | EN="${m.englishTranslation}"');
       }
@@ -201,7 +212,7 @@ Always respond with a valid JSON object containing these exact keys:
     if (key.length < 10) return null;
 
     final uri = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/$geminiModel:generateContent?key=$key',
+      'https://generativelanguage.googleapis.com/v1beta/models/$geminiModel:generateContent',
     );
     final ragContextText = _formatRagBundleForPrompt(ragBundle);
     final fullPrompt = '$ragContextText\n=== USER REQUEST ===\n$userPrompt';
@@ -210,7 +221,7 @@ Always respond with a valid JSON object containing these exact keys:
       final resp = await http
           .post(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
             body: jsonEncode({
               'systemInstruction': {
                 'parts': [
@@ -298,15 +309,8 @@ Always respond with a valid JSON object containing these exact keys:
       final resp = await http
           .post(
             Uri.parse('$baseUrl/api/v1/chat'),
-            headers: {
-              'Content-Type': 'application/json',
-              if (geminiApiKey.trim().isNotEmpty) 'X-Gemini-Api-Key': geminiApiKey.trim(),
-            },
-            body: jsonEncode({
-              'message': message,
-              'topic': topic,
-              'gemini_api_key': geminiApiKey.trim().isEmpty ? null : geminiApiKey.trim(),
-            }),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'message': message, 'topic': topic}),
           )
           .timeout(renderColdStartTimeout);
       if (resp.statusCode == 200) {
@@ -464,10 +468,7 @@ Always respond with a valid JSON object containing these exact keys:
       final resp = await http
           .post(
             Uri.parse('$baseUrl/api/v1/translate'),
-            headers: {
-              'Content-Type': 'application/json',
-              if (geminiApiKey.trim().isNotEmpty) 'X-Gemini-Api-Key': geminiApiKey.trim(),
-            },
+            headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'text': cleanInput,
               'source_lang': srcLang,
@@ -541,8 +542,8 @@ Always respond with a valid JSON object containing these exact keys:
 
     // 5. Strict Anti-Hallucination Refusal / Uncertainty Notice (NEVER return Fidel transliteration as a fake English/Amharic meaning)
     final uncertaintyMessage = tgtLang == 'amh_Ethi'
-        ? '⚠️ ያልተረጋገጠ ቃል/ዓረፍተ ነገር፦ «$cleanInput» በኦፍላይን የጎፋኛ መዝገበ-ቃላት (1,334 ቃላት) ወይም የዕለት ተዕለት ሐረጎች (2,072) ውስጥ አልተገኘም። የተሳሳተ ትርጉም ከመገመት ይልቅ «የተሻለ ትርጉም ጠቁም» በሚለው ለጎፋኛ ተናጋሪዎች ግምገማ ያስገቡ።'
-        : '⚠️ Unverified in Offline Corpus: "$cleanInput" was not found in the verified Gofatho dictionary (1,334 headwords) or phrasebook (2,072 phrases), and the cloud RAG server ($baseUrl) is unreachable. No unverified translation was fabricated—use "Suggest Better Translation" to submit for native-speaker review.';
+        ? '⚠️ ያልተረጋገጠ ቃል/ዓረፍተ ነገር፦ «$cleanInput» በኦፍላይን የጎፋኛ መዝገበ-ቃላት ወይም የዕለት ተዕለት ሐረጎች ውስጥ አልተገኘም። የተሳሳተ ትርጉም ከመገመት ይልቅ «የተሻለ ትርጉም ጠቁም» በሚለው ለጎፋኛ ተናጋሪዎች ግምገማ ያስገቡ።'
+        : '⚠️ Unverified in Offline Corpus: "$cleanInput" was not found in the dictionary or phrasebook on the phone, and the server could not be reached. No unverified translation was fabricated—use "Suggest Better Translation" to submit for native-speaker review.';
 
     return {
       'translation': uncertaintyMessage,

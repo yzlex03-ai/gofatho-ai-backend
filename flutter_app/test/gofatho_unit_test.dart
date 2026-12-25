@@ -41,10 +41,9 @@ void main() {
       expect(GofathoApiSyncService.renderColdStartTimeout.inSeconds, greaterThanOrEqualTo(30));
     });
 
-    test('SpeechService normalizes phonemic glottal stop and generates Sherpa tokens', () {
+    test('SpeechService normalizes the glottal stop', () {
       final speech = GofathoSpeechService.instance;
       expect(speech.preparePhonemicInput('Loʔʔo'), equals('lo77o'));
-      expect(speech.toSherpaTokens('Saro pe7adii'), equals('s a r o   p e 7 a d i i'));
     });
   });
 }

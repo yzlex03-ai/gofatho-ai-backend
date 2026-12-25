@@ -17,7 +17,6 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   final GofathoApiSyncService _api = GofathoApiSyncService.instance;
   final GofathoSpeechService _speech = GofathoSpeechService.instance;
   final TextEditingController _msgCtrl = TextEditingController();
-  bool _isRecording = false;
   bool _isLoading = false;
   String _selectedTopic = 'general';
 
@@ -41,32 +40,11 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   final List<Map<String, dynamic>> _messages = [
     {
       'role': 'assistant',
-      'mode': 'On-Device SQLite RAG + Render Cloud Ready (1,334 Lexicon • 2,072 Phrases • 1,305 Textbook Drills)',
-      'confidence_tier': 'verified_corpus',
+      'mode': 'Gofatho AI',
       'latin': 'Saro pe7adii! Taani Gofatho AI (Goofatho Woga, Maara Qaalanne Timirtte Maaddiyaa). Goofatho, Amaaratho woy Inggilizetho doonan oychcha!',
       'fidel': 'ሳሮ ፐዓዲኢ! ታአኒ ጎፋꬆ ኤአይ። ጎኦፋꬆ፣ አማአራꬆ ዎይ ኢንግጊሊዘꬆ ዶኦናን ኦይችቻ!',
       'amharic': 'እንደምን አደሩ! እኔ የጎፋኛ AI አስተማሪና የባህል ረዳት ነኝ። ስለ ጎፋ ባህል (Goofa Woga)፣ ስለ 8-10ኛ ክፍል ትምህርት ወይም የዕለት ተዕለት ንግግር በጎፋኛ፣ በአማርኛ ወይም በእንግሊዝኛ ይጠይቁኝ!',
-      'english': 'Good morning! I am your Native Gofatho AI Tutor & Cultural Assistant, connected to both your offline SQLite corpus and the Render Hybrid RAG server.',
-      'grammar_notes': 'Grounded in Sellassie Cheru (2015) SOV grammar + SNNPR Grade 8–10 Goofatho Doona textbooks.',
-      'dict_count': 1334,
-      'phrase_count': 2072,
-      'meeze_count': 1305,
-      'citations': <Map<String, String>>[
-        {
-          'category': 'Dictionary',
-          'id': 'LEX-CORPUS',
-          'title': 'Sellassie Cheru (2015) & Grade 8–10 Glossaries',
-          'excerpt': '1,334 verified Gofatho headwords with IPA, POS, English, and Amharic glosses.',
-          'source': 'AAU PhD Dissertation (2015) & SNNPR Goofatho Doona Textbooks',
-        },
-        {
-          'category': 'Phrasebook',
-          'id': 'PHR-0001',
-          'title': 'Greetings & Daily Courtesies',
-          'excerpt': 'Saro pe7adii? = How did you spend the day? / Good morning.',
-          'source': 'Verified Gofatho Everyday Phrasebook (2,072 entries)',
-        },
-      ],
+      'english': 'Good morning! Ask me about Gofa words, phrases, grammar and culture. I am an AI and I make mistakes, so check anything important with a fluent speaker.',
     }
   ];
 
@@ -113,17 +91,18 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   void _openAiSettingsModal() {
     final keyCtrl = TextEditingController(text: _api.geminiApiKey);
     final urlCtrl = TextEditingController(text: _api.baseUrl);
+    String? urlError;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('⚙️ Native Gofatho AI & Cloud Settings'),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
+        title: const Text('AI settings'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Option A — Direct On-Device Gemini 2.5 Flash + Local SQLite RAG:',
+                'Your own Gemini key (optional). It is sent only to Google and is forgotten when you close the app.',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               const SizedBox(height: 6),
@@ -139,16 +118,17 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
               ),
               const SizedBox(height: 14),
               const Text(
-                'Option B — Hosted Render FastAPI v6.2 RAG Server URL:',
+                'Gofatho AI server',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               const SizedBox(height: 6),
               TextField(
                 controller: urlCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Cloud FastAPI Server URL',
+                decoration: InputDecoration(
+                  labelText: 'Server address (https)',
                   hintText: GofathoApiSyncService.defaultProductionBackendUrl,
-                  border: OutlineInputBorder(),
+                  errorText: urlError,
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
               ),
@@ -162,65 +142,23 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
           ),
           FilledButton(
             onPressed: () {
+              final typedUrl = urlCtrl.text.trim();
+              final serverUrl =
+                  typedUrl.isEmpty ? _api.baseUrl : GofathoApiSyncService.normalizeServerUrl(typedUrl);
+              if (serverUrl == null) {
+                setDialogState(() => urlError = 'Enter an address that starts with https://');
+                return;
+              }
               setState(() {
                 _api.geminiApiKey = keyCtrl.text.trim();
-                if (urlCtrl.text.trim().isNotEmpty) {
-                  _api.baseUrl = urlCtrl.text.trim();
-                }
+                _api.baseUrl = serverUrl;
               });
               Navigator.pop(ctx);
             },
-            child: const Text('Save AI Config'),
+            child: const Text('Save'),
           ),
         ],
-      ),
-    );
-  }
-
-  void _openVoiceSampleSelectorSheet() {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.mic_external_on, color: Color(0xFFD97706)),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Gofatho Voice Input & Meta MMS-1B CTC Rescorer',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Note: Offline microphone capture requires the 60MB Meta MMS-1B ONNX ASR pack or active cloud streaming. Select a verified Gofatho voice query below or type in the chat box:',
-              style: TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _starterPrompts.map((p) {
-                return ActionChip(
-                  avatar: const Icon(Icons.record_voice_over, size: 15),
-                  label: Text(p, style: const TextStyle(fontSize: 12)),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _sendMessage(p);
-                  },
-                );
-              }).toList(),
-            ),
-          ],
-        ),
-      ),
+      )),
     );
   }
 
@@ -300,6 +238,16 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
     );
   }
 
+  /// Where an answer came from, and how many matching records were found.
+  static String _sourceLine(Map<String, dynamic> m) {
+    final counts = [
+      if ((m['dict_count'] ?? 0) != 0) '${m['dict_count']} dictionary',
+      if ((m['phrase_count'] ?? 0) != 0) '${m['phrase_count']} phrases',
+      if ((m['meeze_count'] ?? 0) != 0) '${m['meeze_count']} textbook',
+    ];
+    return ['🤖 ${m['mode']}', ...counts].join(' • ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -322,8 +270,8 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
               Expanded(
                 child: Text(
                   hasGeminiKey
-                      ? '🟢 Gemini 2.5 Flash + On-Device SQLite RAG Active'
-                      : '⚡ Render Cloud RAG (${_api.baseUrl}) + Offline SQLite',
+                      ? 'Messages go to Google Gemini with your own key, or to the Gofatho AI server if that fails'
+                      : 'Messages go to the Gofatho AI server. Without internet, answers come from the phone.',
                   style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -389,10 +337,10 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                     children: [
                       const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                       const SizedBox(width: 10),
-                      Expanded(
+                      const Expanded(
                         child: Text(
-                          'Retrieving Gofatho SQLite RAG & querying Render Cloud (${_api.baseUrl} — up to 35s on cold start)...',
-                          style: const TextStyle(fontSize: 12),
+                          'Looking for an answer. The first one can take up to 35 seconds.',
+                          style: TextStyle(fontSize: 12),
                         ),
                       ),
                     ],
@@ -453,7 +401,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  '🤖 ${m['mode']} • 📚 ${m['dict_count']} Lexicon • 💬 ${m['phrase_count']} Phrases • 🎓 ${m['meeze_count']} Textbook',
+                                  _sourceLine(m),
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: isUncertain ? Colors.brown.shade900 : Colors.teal.shade900,
@@ -533,17 +481,11 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
             },
           ),
         ),
-        // Bottom Input & Voice Prompt Selector Bar
+        // Message box
         Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              IconButton.filledTonal(
-                tooltip: widget.i18n.t('record_hold'),
-                icon: Icon(_isRecording ? Icons.mic : Icons.mic_none),
-                onPressed: _openVoiceSampleSelectorSheet,
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _msgCtrl,
