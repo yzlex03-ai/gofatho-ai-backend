@@ -5,6 +5,7 @@ import '../models/gofatho_models.dart';
 import '../services/database_service.dart';
 import '../services/g2p_transliterator.dart';
 import '../services/speech_service.dart';
+import '../widgets/answer_basis_label.dart';
 
 /// Offline word lists, each searchable:
 /// 1. Gofa–English dictionary (some entries also have Amharic)
@@ -359,7 +360,9 @@ class _DictionaryAndPhrasebookScreenState extends State<DictionaryAndPhrasebookS
                       tooltip: 'Copy Trilingual Phrase',
                       icon: const Icon(Icons.copy_all_outlined, size: 18),
                       onPressed: () => _copyToClipboard(
-                        'GOF: ${p.gofathoLatin}\nFidel: ${p.gofathoFidel}\nAM: ${p.amharic}\nEN: ${p.english}',
+                        'GOF: ${p.gofathoLatin}\nFidel: ${p.gofathoFidel}\n'
+                        '${p.amharicIsMachine ? 'AM, word by word' : 'AM'}: ${p.amharic}\n'
+                        '${p.englishIsMachine ? 'EN, word by word' : 'EN'}: ${p.english}',
                         p.phraseCode,
                       ),
                     ),
@@ -369,8 +372,8 @@ class _DictionaryAndPhrasebookScreenState extends State<DictionaryAndPhrasebookS
                 SelectableText(p.gofathoLatin, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                 SelectableText(p.gofathoFidel, style: TextStyle(fontSize: 14, color: cs.primary)),
                 const SizedBox(height: 4),
-                SelectableText('🇬🇧 ${p.english}', style: const TextStyle(fontSize: 13)),
-                SelectableText('🇪🇹 ${p.amharic}', style: const TextStyle(fontSize: 13)),
+                GlossLine(language: 'EN', text: p.english, isMachine: p.englishIsMachine),
+                GlossLine(language: 'AM', text: p.amharic, isMachine: p.amharicIsMachine),
                 if (p.morphemeBreakdown.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -431,7 +434,7 @@ class _DictionaryAndPhrasebookScreenState extends State<DictionaryAndPhrasebookS
                       tooltip: 'Copy Meeze Exercise',
                       icon: const Icon(Icons.copy_all_outlined, size: 18),
                       onPressed: () => _copyToClipboard(
-                        '[${m.grade} Ch.${m.chapterNum}] ${m.gofathoPromptLatin}\nFidel: ${m.gofathoPromptFidel}\nEN: ${m.englishTranslation}\nAM: ${m.amharicTranslation}',
+                        '[${m.grade} Ch.${m.chapterNum}] ${m.gofathoPromptLatin}\nFidel: ${m.gofathoPromptFidel}\nEN, word by word: ${m.englishTranslation}\nAM, word by word: ${m.amharicTranslation}',
                         m.exerciseCode,
                       ),
                     ),
@@ -441,8 +444,8 @@ class _DictionaryAndPhrasebookScreenState extends State<DictionaryAndPhrasebookS
                 SelectableText(m.gofathoPromptLatin, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                 SelectableText(m.gofathoPromptFidel, style: TextStyle(fontSize: 14, color: cs.primary)),
                 const SizedBox(height: 6),
-                SelectableText('🇬🇧 EN: ${m.englishTranslation}', style: const TextStyle(fontSize: 13)),
-                SelectableText('🇪🇹 AM: ${m.amharicTranslation}', style: const TextStyle(fontSize: 13)),
+                GlossLine(language: 'EN', text: m.englishTranslation, isMachine: true),
+                GlossLine(language: 'AM', text: m.amharicTranslation, isMachine: true),
                 const SizedBox(height: 4),
                 Text('Qawosa Focus: ${m.grammarFocus}', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
               ],

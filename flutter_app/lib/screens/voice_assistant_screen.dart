@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
+import '../models/answer_basis.dart';
 import '../services/api_sync_service.dart';
 import '../services/g2p_transliterator.dart';
 import '../services/speech_service.dart';
+import '../widgets/answer_basis_label.dart';
 
 class VoiceAssistantScreen extends StatefulWidget {
   final GofathoLocalizations i18n;
@@ -40,7 +42,6 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   final List<Map<String, dynamic>> _messages = [
     {
       'role': 'assistant',
-      'mode': 'Gofatho AI',
       'latin': 'Saro pe7adii! Taani Gofatho AI (Goofatho Woga, Maara Qaalanne Timirtte Maaddiyaa). Goofatho, Amaaratho woy Inggilizetho doonan oychcha!',
       'fidel': 'ሳሮ ፐዓዲኢ! ታአኒ ጎፋꬆ ኤአይ። ጎኦፋꬆ፣ አማአራꬆ ዎይ ኢንግጊሊዘꬆ ዶኦናን ኦይችቻ!',
       'amharic': 'እንደምን አደሩ! እኔ የጎፋኛ AI አስተማሪና የባህል ረዳት ነኝ። ስለ ጎፋ ባህል (Goofa Woga)፣ ስለ 8-10ኛ ክፍል ትምህርት ወይም የዕለት ተዕለት ንግግር በጎፋኛ፣ በአማርኛ ወይም በእንግሊዝኛ ይጠይቁኝ!',
@@ -65,7 +66,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.verified, color: Color(0xFF15803D)),
+                const Icon(Icons.menu_book),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -80,7 +81,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
             const SizedBox(height: 6),
             Text(cit['excerpt'] ?? '', style: const TextStyle(fontSize: 13)),
             const Divider(height: 20),
-            Text('Authority: ${cit['source'] ?? 'Verified Gofatho Corpus'}',
+            Text('Source: ${cit['source'] ?? 'Gofatho AI data'}',
                 style: const TextStyle(fontSize: 12, color: Colors.grey)),
           ],
         ),
@@ -199,16 +200,12 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
       _isLoading = false;
       _messages.add({
         'role': 'assistant',
-        'mode': res['mode'] ?? 'Offline SQLite RAG',
-        'confidence_tier': res['confidence_tier'] ?? 'verified_corpus',
+        'basis': res['basis'],
         'latin': res['gofatho_latin'] ?? '',
         'fidel': res['gofatho_fidel'] ?? '',
         'amharic': res['amharic'] ?? '',
         'english': res['english'] ?? '',
         'grammar_notes': res['grammar_notes'] ?? '',
-        'dict_count': res['dict_count'] ?? 0,
-        'phrase_count': res['phrase_count'] ?? 0,
-        'meeze_count': res['meeze_count'] ?? 0,
         'citations': rawCits,
       });
     });
@@ -236,16 +233,6 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Copied trilingual response to clipboard')),
     );
-  }
-
-  /// Where an answer came from, and how many matching records were found.
-  static String _sourceLine(Map<String, dynamic> m) {
-    final counts = [
-      if ((m['dict_count'] ?? 0) != 0) '${m['dict_count']} dictionary',
-      if ((m['phrase_count'] ?? 0) != 0) '${m['phrase_count']} phrases',
-      if ((m['meeze_count'] ?? 0) != 0) '${m['meeze_count']} textbook',
-    ];
-    return ['🤖 ${m['mode']}', ...counts].join(' • ');
   }
 
   @override
@@ -378,7 +365,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                   .whereType<Map>()
                   .map((c) => c.map((k, v) => MapEntry(k.toString(), v.toString())))
                   .toList();
-              final isUncertain = m['confidence_tier'] == 'uncertain_needs_review';
+              final basis = m['basis'] as AnswerBasis?;
 
               return Align(
                 alignment: Alignment.centerLeft,
@@ -394,20 +381,9 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: isUncertain ? Colors.amber.shade100 : Colors.teal.shade50,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  _sourceLine(m),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: isUncertain ? Colors.brown.shade900 : Colors.teal.shade900,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: basis == null ? const Text('Gofatho AI') : AnswerBasisLabel(basis),
                               ),
                             ),
                             IconButton(
@@ -423,15 +399,17 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        SelectableText(
-                          (m['latin'] ?? '').toString(),
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: cs.primary),
-                        ),
-                        const SizedBox(height: 2),
-                        SelectableText(
-                          (m['fidel'] ?? '').toString(),
-                          style: TextStyle(color: cs.tertiary, fontSize: 14),
-                        ),
+                        if ((m['latin'] ?? '').toString().isNotEmpty) ...[
+                          SelectableText(
+                            m['latin'].toString(),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: cs.primary),
+                          ),
+                          const SizedBox(height: 2),
+                          SelectableText(
+                            (m['fidel'] ?? '').toString(),
+                            style: TextStyle(color: cs.tertiary, fontSize: 14),
+                          ),
+                        ],
                         if ((m['amharic'] ?? '').toString().isNotEmpty) ...[
                           const Divider(height: 12),
                           SelectableText('🇪🇹 ${(m['amharic'] ?? '')}', style: const TextStyle(fontSize: 13)),
@@ -463,7 +441,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                             children: cits.map((cit) {
                               return ActionChip(
                                 visualDensity: VisualDensity.compact,
-                                avatar: const Icon(Icons.verified_outlined, size: 14),
+                                avatar: const Icon(Icons.menu_book, size: 14),
                                 label: Text(
                                   '${cit['id']} • ${cit['title']}',
                                   style: const TextStyle(fontSize: 10),
