@@ -188,6 +188,26 @@ class GofathoDatabaseService {
     return rows.map((r) => EverydayPhrase.fromMap(r)).toList();
   }
 
+  /// Finds the phrase that says exactly [text], ignoring case and end punctuation.
+  Future<EverydayPhrase?> findExactPhrase(String text, String sourceLang) async {
+    const endMarks = ' .?!።፧';
+    final column = switch (sourceLang) {
+      'gof_Latn' => 'gofatho_latin',
+      'gof_Ethi' => 'gofatho_fidel',
+      'amh_Ethi' => 'amharic',
+      _ => 'english',
+    };
+    final db = await database;
+    final rows = await db.query(
+      'everyday_phrasebook',
+      where: "rtrim(lower($column), ?) = rtrim(lower(?), ?) AND rtrim(?, ?) <> ''",
+      whereArgs: [endMarks, text.trim().replaceAll('ʔ', '7'), endMarks, text, endMarks],
+      orderBy: 'id ASC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : EverydayPhrase.fromMap(rows.first);
+  }
+
   /// Searches the Grade 8, 9 and 10 textbook exercises.
   Future<List<MeezeExercise>> searchMeezeExercises({String query = '', String grade = '', int limit = 100}) async {
     final db = await database;
@@ -338,17 +358,6 @@ class GofathoDatabaseService {
     } catch (_) {
       return [];
     }
-  }
-
-  /// Approves a community translation correction in local SQLite (Phase 8 Elder/Teacher Moderation)
-  Future<void> approveFeedbackRecord(int id) async {
-    final db = await database;
-    await db.update(
-      'translation_feedback',
-      {'status': 'Approved & Merged', 'upvotes': 5},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
   }
 
   /// Searches the 3,480 Pre-Generated Forward FST Verb Conjugations & Noun Declensions (v6.1)
