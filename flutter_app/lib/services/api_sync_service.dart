@@ -4,11 +4,14 @@ import '../models/answer_basis.dart';
 import '../models/gofatho_models.dart';
 import 'database_service.dart';
 import 'g2p_transliterator.dart';
+import 'online_problem.dart';
 
 /// Translation, chat and sentence analysis. Each request tries, in order:
 ///   1. Google Gemini directly from the phone, if the user entered their own key.
 ///   2. The Gofatho AI server (`https://gofatho-ai-backend-1.onrender.com`).
 ///   3. The database on the phone, which says so when it has no answer.
+///
+/// When 1 or 2 fails, the result's 'notice' says why in one sentence.
 ///
 /// The user's own Gemini key goes only to Google, never to the Gofatho AI server.
 /// PRIVACY_POLICY.md describes what each request sends: keep the two in step.
@@ -212,13 +215,13 @@ Always respond with a valid JSON object containing these exact keys:
     return sb.toString();
   }
 
-  /// Calls Google Gemini API directly from the Android/iOS device with On-Device SQLite RAG context
-  Future<Map<String, dynamic>?> _callDirectGeminiWithRag({
+  /// Asks Google Gemini directly from the phone, with the related entries on the phone.
+  /// Gives either an answer or the [geminiProblem] that stopped it.
+  Future<({Map<String, dynamic>? answer, String problem})> _callDirectGeminiWithRag({
     required String userPrompt,
     required Map<String, dynamic> ragBundle,
   }) async {
     final key = geminiApiKey.trim();
-    if (key.length < 10) return null;
 
     final uri = Uri.parse(
       'https://generativelanguage.googleapis.com/v1beta/models/$geminiModel:generateContent',
@@ -261,15 +264,19 @@ Always respond with a valid JSON object containing these exact keys:
           final parts = content['parts'] as List<dynamic>? ?? [];
           if (parts.isNotEmpty) {
             final rawJson = (parts.first['text'] ?? '').toString();
-            return jsonDecode(rawJson) as Map<String, dynamic>;
+            final answer = jsonDecode(rawJson) as Map<String, dynamic>;
+            if ((answer['gofatho_latin'] ?? '').toString().isNotEmpty) return (answer: answer, problem: '');
           }
         }
       }
-    } catch (_) {}
-    return null;
+      return (answer: null, problem: geminiProblem(status: resp.statusCode));
+    } catch (e) {
+      return (answer: null, problem: geminiProblem(error: e));
+    }
   }
 
-  /// Answers a chat message. The result's 'basis' is an [AnswerBasis].
+  /// Answers a chat message. The result's 'basis' is an [AnswerBasis], and 'notice'
+  /// says why an online service gave no answer.
   Future<Map<String, dynamic>> chatWithNativeGofathoAi({
     required String message,
     String topic = 'general',
@@ -281,17 +288,19 @@ Always respond with a valid JSON object containing these exact keys:
     final meezeList = (ragBundle['meeze'] as List<MeezeExercise>? ?? []);
     final localCitations = buildStructuredCitationsFromLocalBundle(ragBundle);
 
+    final problems = <String>[];
+
     // 1. Google Gemini with the user's own key.
     if (geminiApiKey.trim().length >= 10) {
       final histText = history
           .take(6)
           .map((h) => '${(h['role'] ?? 'user').toUpperCase()}: ${h['latin'] ?? h['text'] ?? ''}')
           .join('\n');
-      final gemRes = await _callDirectGeminiWithRag(
+      final (answer: gemRes, :problem) = await _callDirectGeminiWithRag(
         userPrompt: 'Topic Mode: $topic\nHistory:\n$histText\n\nUser Message: $message',
         ragBundle: ragBundle,
       );
-      if (gemRes != null && (gemRes['gofatho_latin'] ?? '').toString().isNotEmpty) {
+      if (gemRes != null) {
         final gofLat = gemRes['gofatho_latin'].toString();
         return {
           'basis': AnswerBasis.ai,
@@ -303,6 +312,7 @@ Always respond with a valid JSON object containing these exact keys:
           'citations': localCitations,
         };
       }
+      problems.add(problem);
     }
 
     // 2. The Gofatho AI server. The free host can take 35 seconds to wake up.
@@ -328,16 +338,20 @@ Always respond with a valid JSON object containing these exact keys:
           'citations': basis == AnswerBasis.notFound
               ? <Map<String, String>>[]
               : _extractCloudCitations(data, localCitations),
+          'notice': problems.join(' '),
         };
       }
-    } catch (_) {
+      problems.add(serverProblem(status: resp.statusCode));
+    } catch (e) {
       lastCloudConnected = false;
+      problems.add(serverProblem(error: e));
     }
 
     // 3. The closest entry in the database on the phone.
     return {
       ...offlineChatAnswer(message, dictList, phraseList, meezeList),
       'citations': localCitations,
+      'notice': problems.join(' '),
     };
   }
 
@@ -382,8 +396,7 @@ Always respond with a valid JSON object containing these exact keys:
       'gofatho_latin': '',
       'gofatho_fidel': '',
       'amharic': '',
-      'english': 'Nothing on this phone matches "$message", and the server could not be reached. '
-          'Try again with internet, or search for a single word.',
+      'english': 'Nothing on this phone matches "$message". Searching for a single word may help.',
       'grammar_notes': '',
     };
   }
@@ -391,6 +404,7 @@ Always respond with a valid JSON object containing these exact keys:
   /// Translates between Gofa (Latin or Fidel letters), Amharic and English.
   /// The result's 'basis' is an [AnswerBasis] saying how it was made, and
   /// 'match' names the phrase or word that was found when it isn't exactly [text].
+  /// 'notice' says why an online service gave no answer.
   Future<Map<String, dynamic>> translate({
     required String text,
     required String srcLang,
@@ -429,13 +443,15 @@ Always respond with a valid JSON object containing these exact keys:
       };
     }
 
+    final problems = <String>[];
+
     // 3. Google Gemini with the user's own key.
     if (geminiApiKey.trim().length >= 10) {
-      final gemRes = await _callDirectGeminiWithRag(
+      final (answer: gemRes, :problem) = await _callDirectGeminiWithRag(
         userPrompt: 'Translate from $srcLang to $tgtLang: "$cleanInput"',
         ragBundle: ragBundle,
       );
-      if (gemRes != null && (gemRes['gofatho_latin'] ?? '').toString().isNotEmpty) {
+      if (gemRes != null) {
         final gofLat = gemRes['gofatho_latin'].toString();
         final gofFid = GofathoG2PTransliterator.latinToFidel(gofLat);
         final out = switch (tgtLang) {
@@ -453,6 +469,7 @@ Always respond with a valid JSON object containing these exact keys:
           };
         }
       }
+      problems.add(problem.isEmpty ? geminiProblem(status: 200) : problem);
     }
 
     // 4. The Gofatho AI server. The free host can take 35 seconds to wake up.
@@ -483,10 +500,13 @@ Always respond with a valid JSON object containing these exact keys:
           'fidel_script': basis == AnswerBasis.notFound ? '' : GofathoG2PTransliterator.latinToFidel(gofa),
           'basis': basis,
           'citations': basis == AnswerBasis.notFound ? <Map<String, String>>[] : localCitations,
+          'notice': problems.join(' '),
         };
       }
-    } catch (_) {
+      problems.add(serverProblem(status: resp.statusCode));
+    } catch (e) {
       lastCloudConnected = false;
+      problems.add(serverProblem(error: e));
     }
 
     // 5. The closest entry in the database on the phone.
@@ -495,6 +515,7 @@ Always respond with a valid JSON object containing these exact keys:
     return {
       ...offlineTranslation(cleanInput, srcLang, tgtLang, phrases, words),
       'citations': localCitations,
+      'notice': problems.join(' '),
     };
   }
 
@@ -540,7 +561,7 @@ Always respond with a valid JSON object containing these exact keys:
     return {
       'translation': tgtLang == 'amh_Ethi'
           ? '«$text» በኦፍላይን የጎፋኛ መዝገበ-ቃላት ወይም የዕለት ተዕለት ሐረጎች ውስጥ አልተገኘም።'
-          : '"$text" was not found in the dictionary or phrasebook on the phone, and the server could not be reached.',
+          : '"$text" was not found in the dictionary or phrasebook on the phone.',
       'fidel_script': '',
       'basis': AnswerBasis.notFound,
     };

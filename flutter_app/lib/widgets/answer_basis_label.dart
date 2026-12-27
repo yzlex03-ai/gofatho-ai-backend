@@ -51,3 +51,37 @@ class GlossLine extends StatelessWidget {
     );
   }
 }
+
+/// One quiet line under an answer that says why an online service gave none.
+class OnlineProblemLine extends StatelessWidget {
+  final String text;
+  const OnlineProblemLine(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.isEmpty) return const SizedBox.shrink();
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.cloud_off_outlined, size: 14, color: color),
+          const SizedBox(width: 5),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 12, color: color))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows the letter count of a text box only when it is nearly full.
+Widget? countWhenNearlyFull(
+  BuildContext context, {
+  required int currentLength,
+  required bool isFocused,
+  required int? maxLength,
+}) {
+  if (maxLength == null || currentLength < maxLength * 0.9) return null;
+  return Text('$currentLength of $maxLength', style: const TextStyle(fontSize: 12));
+}
