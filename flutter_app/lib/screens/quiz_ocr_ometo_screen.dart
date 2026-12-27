@@ -178,8 +178,13 @@ class _QuizOcrOmetoScreenState extends State<QuizOcrOmetoScreen> {
       padding: const EdgeInsets.all(12),
       children: [
         const Text(
-          '🔬 Forward FST Conjugator/Decliner (3,480 Forms) & Sellassie Cheru (2015) IGT Bank',
+          'Word forms and example sentences',
           style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'A program made the word forms from grammar rules. No fluent speaker has checked them yet.',
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -261,7 +266,7 @@ class _QuizOcrOmetoScreenState extends State<QuizOcrOmetoScreen> {
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   title: Text('${r['gofatho_surface']} (${r['igt_code']})', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('Morph: ${r['phonemic_segmentation']}\nGloss: ${r['leipzig_gloss']}\nEN: ${r['english_translation']} | AM: ${r['amharic_translation']}'),
+                  subtitle: Text('${r['igt_code'].toString().startsWith('SOV-SYN') ? 'Sentence made by a program\n' : ''}Morph: ${r['phonemic_segmentation']}\nGloss: ${r['leipzig_gloss']}\nEN: ${r['english_translation']} | AM: ${r['amharic_translation']}'),
                 ),
               )),
         ],

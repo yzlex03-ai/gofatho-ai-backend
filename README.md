@@ -31,7 +31,9 @@ The data comes from three sources, and **permission to republish them has not be
 - Grade 8, 9 and 10 Gofatho student textbooks (2015 E.C.): the exercises and most phrases.
 - The Gofa New Testament text.
 
-Of the 2,072 phrasebook rows, the first 120 are everyday phrases with full Amharic and English translations. Most of the others are textbook or fieldwork sentences whose English and Amharic were made by a program, word by word. The English and Amharic lines under Bible verses were made the same way. They help a reader follow the Gofa text but they are not translations. A fluent speaker has not yet reviewed the data.
+Not every translation is a full one. Of the 2,072 phrasebook rows, 1,304 textbook sentences have English made by a program, word by word, and 1,885 rows have Amharic that is mostly the Gofa sentence in Fidel letters. The 1,305 textbook exercises and all Bible verses are the same in both languages. The 3,480 word forms and 80 of the example sentences were made by a program too. A fluent speaker has not yet reviewed the data.
+
+The app says this next to the text: every translation and chat answer carries a label with how it was made, and word-by-word lines are named as such. The labels are in `flutter_app/lib/models/answer_basis.dart`, and `backend/test_data_labels.py` checks the rules behind them against the database.
 
 ## Repository layout
 
@@ -61,7 +63,7 @@ flutter test
 # The server (Python 3.11)
 cd backend
 pip install -r requirements.txt httpx
-python -m unittest test_gofatho_backend_baseline test_rate_limits
+python -m unittest test_gofatho_backend_baseline test_rate_limits test_data_labels
 ```
 
 Without a signing key in the repository's secrets, the build signs the app with a debug key. Google Play does not accept that build, and a phone that has it installed must remove it before installing the Play version.

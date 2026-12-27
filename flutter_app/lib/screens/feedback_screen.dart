@@ -93,17 +93,17 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
                       Row(
                         children: [
                           Chip(
-                            label: Text('${fb.woredaDialect} • ${fb.contributorRole}', style: const TextStyle(fontSize: 11)),
+                            label: Text(fb.isSample ? 'Example' : fb.woredaDialect, style: const TextStyle(fontSize: 11)),
                             visualDensity: VisualDensity.compact,
                           ),
                           const Spacer(),
-                          Text('${fb.feedbackCode} • ▲ ${fb.upvotes}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text(fb.feedbackCode, style: const TextStyle(fontWeight: FontWeight.bold)),
                           IconButton(
                             tooltip: 'Copy Community Correction',
                             icon: const Icon(Icons.copy_all_outlined, size: 18),
                             onPressed: () async {
                               await Clipboard.setData(ClipboardData(
-                                text: '[${fb.feedbackCode} - ${fb.woredaDialect}] Source: ${fb.sourceText} -> Suggested Gofa: ${fb.suggestedCorrection} (${fb.fidelScript})',
+                                text: '[${fb.feedbackCode}${fb.isSample ? ', example' : ''}] Source: ${fb.sourceText} -> Suggested Gofa: ${fb.suggestedCorrection} (${fb.fidelScript})',
                               ));
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(

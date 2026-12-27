@@ -49,7 +49,8 @@ With internet:
 
 Good to know:
 - AI translations contain mistakes. Check anything important with a fluent speaker.
-- Many textbook sentences and all Bible verses have word-by-word help in English and Amharic, made by a program. It is not a full translation.
+- Every answer says how it was made: from the phrasebook or dictionary, word by word by a program, or by AI.
+- Textbook sentences and Bible verses have word-by-word help in English and Amharic, made by a program. It is not a full translation.
 - "Read aloud" uses your phone's own voice, which does not know Gofa.
 
 ### Amharic (needs a check by a fluent speaker)

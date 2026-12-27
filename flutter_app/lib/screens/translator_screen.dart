@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
+import '../models/answer_basis.dart';
 import '../services/api_sync_service.dart';
 import '../services/database_service.dart';
 import '../services/g2p_transliterator.dart';
 import '../services/speech_service.dart';
+import '../widgets/answer_basis_label.dart';
 
 class TranslatorScreen extends StatefulWidget {
   final GofathoLocalizations i18n;
@@ -16,7 +18,7 @@ class TranslatorScreen extends StatefulWidget {
 
 class _TranslatorScreenState extends State<TranslatorScreen> {
   final TextEditingController _inputCtrl = TextEditingController(
-    text: 'Saro pe7adii? Taani Goofatho doonaa tamaarays.',
+    text: 'Saro pe7adii?',
   );
   final GofathoApiSyncService _api = GofathoApiSyncService();
   final GofathoSpeechService _speech = GofathoSpeechService.instance;
@@ -25,12 +27,13 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   String _tgtLang = 'eng_Latn';
   bool _showFidelDualScript = true;
   bool _loading = false;
-  bool _isUncertain = false;
+  int _requestId = 0;
 
-  String _translatedText = 'Did you spend the night in peace? (Good morning) I am learning the Gofatho language.';
-  String _fidelScript = 'ሳሮ ፐዓዲኢ? ታአኒ ጎኦፋꬆ ዶኦናአ ታማአራይስ።';
-  String _methodBadge = 'everyday_phrasebook_exact_rag';
-  String _confidenceTier = 'verified_corpus';
+  // The first phrase of the phrasebook, shown as an example.
+  String _translatedText = 'Did you spend the night in peace? (Good morning)';
+  String _fidelScript = GofathoG2PTransliterator.latinToFidel('Saro pe7adii?');
+  AnswerBasis _basis = AnswerBasis.phrasebook;
+  String _match = '';
   List<Map<String, String>> _morphemes = [];
   List<Map<String, String>> _citations = [];
   Map<String, dynamic> _interlinearTiers = {};
@@ -53,36 +56,43 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   Future<void> _runTranslation() async {
     final txt = _inputCtrl.text.trim();
     if (txt.isEmpty) return;
+    final requestId = ++_requestId;
+    final srcLang = _srcLang;
+    final tgtLang = _tgtLang;
     setState(() => _loading = true);
-    final res = await _api.translate(text: txt, srcLang: _srcLang, tgtLang: _tgtLang);
-    final gofSentenceForIgt = _srcLang.startsWith('gof') ? txt : (res['translation'] ?? txt).toString();
-    final sovRes = await _api.analyzeSentenceInterlinearSOV(gofSentenceForIgt);
-    final words = txt.split(RegExp(r'\s+'));
-    final firstWordMorph = words.isNotEmpty
-        ? GofathoG2PTransliterator.analyzeWordMorphemes(words.first)
-        : <Map<String, String>>[];
-    final rawCits = (res['citations'] as List<dynamic>? ?? [])
-        .whereType<Map>()
-        .map((m) => m.map((k, v) => MapEntry(k.toString(), v.toString())))
-        .toList();
-    final rawTiers = (sovRes['interlinear_tiers'] as Map<dynamic, dynamic>? ?? {})
-        .map((k, v) => MapEntry(k.toString(), v.toString()));
-    final rawSovToks = (sovRes['tokens'] as List<dynamic>? ?? [])
-        .whereType<Map>()
-        .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
-        .toList();
-    if (!mounted) return;
+    final res = await _api.translate(text: txt, srcLang: srcLang, tgtLang: tgtLang);
+    if (!mounted || requestId != _requestId) return;
+
+    final basis = res['basis'] as AnswerBasis;
+    // The grammar rules only make sense for Gofa.
+    final gofaSentence = srcLang.startsWith('gof')
+        ? txt
+        : tgtLang.startsWith('gof') && basis != AnswerBasis.notFound
+            ? res['translation'].toString()
+            : '';
     setState(() {
       _translatedText = (res['translation'] ?? '').toString();
-      _fidelScript = (res['fidel_script'] ?? GofathoG2PTransliterator.latinToFidel(txt)).toString();
-      _methodBadge = (res['method'] ?? 'hybrid_rag').toString();
-      _confidenceTier = (res['confidence_tier'] ?? 'verified_corpus').toString();
-      _isUncertain = res['is_uncertain'] == true || _confidenceTier == 'uncertain_needs_review';
-      _morphemes = firstWordMorph;
-      _citations = rawCits;
-      _interlinearTiers = rawTiers;
-      _sovTokens = rawSovToks;
+      _fidelScript = (res['fidel_script'] ?? '').toString();
+      _basis = basis;
+      _match = (res['match'] ?? '').toString();
+      _citations = res['citations'] as List<Map<String, String>>;
+      _morphemes = GofathoG2PTransliterator.analyzeWordMorphemes(gofaSentence.split(RegExp(r'\s+')).first);
+      _interlinearTiers = {};
+      _sovTokens = [];
       _loading = false;
+    });
+    if (gofaSentence.isEmpty) return;
+
+    // The translation is on screen already; the grammar can take longer.
+    final sovRes = await _api.analyzeSentenceInterlinearSOV(gofaSentence);
+    if (!mounted || requestId != _requestId) return;
+    setState(() {
+      _interlinearTiers = (sovRes['interlinear_tiers'] as Map<dynamic, dynamic>? ?? {})
+          .map((k, v) => MapEntry(k.toString(), v.toString()));
+      _sovTokens = (sovRes['tokens'] as List<dynamic>? ?? [])
+          .whereType<Map>()
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
+          .toList();
     });
   }
 
@@ -101,9 +111,11 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   }
 
   Future<void> _copyTranslationToClipboard() async {
-    final payload = _showFidelDualScript
-        ? '$_translatedText\nFidel: $_fidelScript'
-        : _translatedText;
+    final payload = [
+      _translatedText,
+      if (_showFidelDualScript && _fidelScript.isNotEmpty) 'Fidel: $_fidelScript',
+      if (_basis.needsCare) '(${_basis.label})',
+    ].join('\n');
     await Clipboard.setData(ClipboardData(text: payload));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -122,7 +134,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.verified, color: Color(0xFF15803D)),
+                const Icon(Icons.menu_book),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -137,7 +149,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
             const SizedBox(height: 6),
             Text(cit['excerpt'] ?? '', style: const TextStyle(fontSize: 13)),
             const Divider(height: 20),
-            Text('Authority: ${cit['source'] ?? 'Verified Gofatho Corpus'}',
+            Text('Source: ${cit['source'] ?? 'Gofatho AI data'}',
                 style: const TextStyle(fontSize: 12, color: Colors.grey)),
           ],
         ),
@@ -146,7 +158,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   }
 
   void _openSuggestModal() {
-    final corrCtrl = TextEditingController(text: _isUncertain ? '' : _translatedText);
+    final corrCtrl = TextEditingController(text: _basis == AnswerBasis.notFound ? '' : _translatedText);
     final noteCtrl = TextEditingController();
     String selectedWoreda = 'Sawula Town';
 
@@ -359,28 +371,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   alignment: WrapAlignment.spaceBetween,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Chip(
-                          label: Text(_methodBadge, style: const TextStyle(fontSize: 11)),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        const SizedBox(width: 6),
-                        Chip(
-                          backgroundColor: _isUncertain ? Colors.amber.shade100 : Colors.green.shade100,
-                          label: Text(
-                            _isUncertain ? '⚠️ Needs Native Review' : '✅ Verified Grounded',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: _isUncertain ? Colors.brown.shade900 : Colors.green.shade900,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
-                    ),
+                    AnswerBasisLabel(_basis),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -406,13 +397,13 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                 const SizedBox(height: 8),
                 SelectableText(
                   _translatedText,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: _isUncertain ? Colors.amber.shade900 : null,
-                  ),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                 ),
-                if (_showFidelDualScript) ...[
+                if (_match.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text('Found: $_match', style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                ],
+                if (_showFidelDualScript && _fidelScript.isNotEmpty) ...[
                   const Divider(height: 24),
                   Text(
                     'Gofatho Ethiopic Fidel (ኦራꬃ ጫቁዋ Transliteration):',
@@ -427,7 +418,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                 if (_citations.isNotEmpty) ...[
                   const Divider(height: 24),
                   Text(
-                    'Verified Corpus Citations (Tap chip to inspect source):',
+                    'Related entries (tap to see the source):',
                     style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
@@ -452,7 +443,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          '4-Tier Interlinear Leipzig Glossing & SOV Constituent Roles:',
+                          'Grammar breakdown, made by a program:',
                           style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -518,7 +509,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                 if (_morphemes.isNotEmpty) ...[
                   const Divider(height: 24),
                   Text(
-                    'Morphological Decomposition (Sellassie Cheru 2015 Rules):',
+                    'Parts of the first word, found by rule:',
                     style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: 8),

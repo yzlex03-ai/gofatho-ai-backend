@@ -68,6 +68,28 @@ class EverydayPhrase {
     required this.source,
   });
 
+  /// The Grade 8-10 textbook sentences got their English from a program that
+  /// replaces known words one by one ("Bolol gada on/about woxxaa e.").
+  bool get englishIsMachine => domain.startsWith('School & Grade');
+
+  /// Only the first 120 phrases and the proverbs have a real Amharic translation.
+  /// The rest is the Gofa sentence in Fidel letters with a few words replaced.
+  bool get amharicIsMachine => id > 120 && !domain.startsWith('Proverbs');
+
+  /// Whether the text in [langCode] is a full one rather than a word-by-word gloss.
+  bool hasFullText(String langCode) {
+    if (langCode.startsWith('eng')) return english.isNotEmpty && !englishIsMachine;
+    if (langCode.startsWith('amh')) return amharic.isNotEmpty && !amharicIsMachine;
+    return gofathoLatin.isNotEmpty;
+  }
+
+  String textIn(String langCode) {
+    if (langCode.startsWith('amh')) return amharic;
+    if (langCode == 'gof_Latn') return gofathoLatin;
+    if (langCode == 'gof_Ethi') return gofathoFidel;
+    return english;
+  }
+
   factory EverydayPhrase.fromMap(Map<String, dynamic> map) {
     return EverydayPhrase(
       id: (map['id'] as num?)?.toInt() ?? 0,
@@ -85,6 +107,8 @@ class EverydayPhrase {
   }
 }
 
+/// A textbook sentence. Its English and Amharic are always word-by-word glosses
+/// made by a program, never full translations.
 class MeezeExercise {
   final int id;
   final String exerciseCode;
@@ -283,6 +307,10 @@ class TranslationFeedback {
     required this.syncedToCloud,
     required this.createdAt,
   });
+
+  /// The eight rows that ship with the database are samples, not suggestions
+  /// that people sent in. Rows the user adds get later ids.
+  bool get isSample => id <= 8 && syncedToCloud;
 
   factory TranslationFeedback.fromMap(Map<String, dynamic> map) {
     return TranslationFeedback(

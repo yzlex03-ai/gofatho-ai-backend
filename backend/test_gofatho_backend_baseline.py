@@ -294,8 +294,8 @@ class TestFlutterAndroidSprint2Verification(unittest.TestCase):
         p = os.path.join(SRC_DIR, "flutter_app", "lib", "services", "api_sync_service.dart")
         with open(p, encoding="utf-8") as f:
             dart_code = f.read()
-        self.assertIn("uncertain_needs_review", dart_code)
-        self.assertIn("offline_unverified_needs_review", dart_code)
+        self.assertIn("AnswerBasis.notFound", dart_code)
+        self.assertNotIn("verified_corpus", dart_code)
         self.assertIn("buildStructuredCitationsFromLocalBundle", dart_code)
 
     def test_flutter_speech_service_eliminates_click_stub_and_uses_method_channel(self):
@@ -876,7 +876,7 @@ class TestPhaseJFlutterSOVAnalyzerCardAndFavoritesManager(unittest.TestCase):
             code = f.read()
         self.assertIn("_interlinearTiers", code)
         self.assertIn("_sovTokens", code)
-        self.assertIn("4-Tier Interlinear Leipzig Glossing & SOV Constituent Roles:", code)
+        self.assertIn("Grammar breakdown, made by a program:", code)
         self.assertIn("Copy 4-Tier Interlinear Gloss", code)
 
     def test_dictionary_screen_supports_favorites_bookmarks_filter_and_star_toggles(self):
