@@ -5,6 +5,7 @@ import '../models/answer_basis.dart';
 import '../services/api_sync_service.dart';
 import '../services/database_service.dart';
 import '../services/g2p_transliterator.dart';
+import '../services/online_problem.dart';
 import '../services/speech_service.dart';
 import '../widgets/answer_basis_label.dart';
 
@@ -34,6 +35,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   String _fidelScript = GofathoG2PTransliterator.latinToFidel('Saro pe7adii?');
   AnswerBasis _basis = AnswerBasis.phrasebook;
   String _match = '';
+  String _notice = '';
   List<Map<String, String>> _morphemes = [];
   List<Map<String, String>> _citations = [];
   Map<String, dynamic> _interlinearTiers = {};
@@ -75,6 +77,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
       _fidelScript = (res['fidel_script'] ?? '').toString();
       _basis = basis;
       _match = (res['match'] ?? '').toString();
+      _notice = (res['notice'] ?? '').toString();
       _citations = res['citations'] as List<Map<String, String>>;
       _morphemes = GofathoG2PTransliterator.analyzeWordMorphemes(gofaSentence.split(RegExp(r'\s+')).first);
       _interlinearTiers = {};
@@ -183,6 +186,8 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: corrCtrl,
+              maxLength: maxTextLength,
+              buildCounter: countWhenNearlyFull,
               decoration: const InputDecoration(
                 labelText: 'Your translation',
                 border: OutlineInputBorder(),
@@ -208,6 +213,8 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
             const SizedBox(height: 10),
             TextField(
               controller: noteCtrl,
+              maxLength: maxTextLength,
+              buildCounter: countWhenNearlyFull,
               decoration: const InputDecoration(
                 labelText: 'Linguistic / Cultural Note (Optional)',
                 border: OutlineInputBorder(),
@@ -316,6 +323,8 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
         // Source Input Box
         TextField(
           controller: _inputCtrl,
+          maxLength: maxTextLength,
+          buildCounter: countWhenNearlyFull,
           maxLines: 3,
           decoration: InputDecoration(
             labelText: 'Source Text (Preserves Glottal Stop 7 = /ʔ/)',
@@ -403,6 +412,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                   const SizedBox(height: 4),
                   Text('Found: $_match', style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
                 ],
+                OnlineProblemLine(_notice),
                 if (_showFidelDualScript && _fidelScript.isNotEmpty) ...[
                   const Divider(height: 24),
                   Text(

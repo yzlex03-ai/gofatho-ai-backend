@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../models/answer_basis.dart';
 import '../services/api_sync_service.dart';
 import '../services/g2p_transliterator.dart';
+import '../services/online_problem.dart';
 import '../services/speech_service.dart';
 import '../widgets/answer_basis_label.dart';
 
@@ -206,6 +207,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
         'amharic': res['amharic'] ?? '',
         'english': res['english'] ?? '',
         'grammar_notes': res['grammar_notes'] ?? '',
+        'notice': res['notice'] ?? '',
         'citations': rawCits,
       });
     });
@@ -418,6 +420,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
                           const SizedBox(height: 4),
                           SelectableText('🇬🇧 ${(m['english'] ?? '')}', style: const TextStyle(fontSize: 13)),
                         ],
+                        OnlineProblemLine((m['notice'] ?? '').toString()),
                         if ((m['grammar_notes'] ?? '').toString().isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Container(
@@ -467,6 +470,8 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
               Expanded(
                 child: TextField(
                   controller: _msgCtrl,
+                  maxLength: maxTextLength,
+                  buildCounter: countWhenNearlyFull,
                   decoration: const InputDecoration(
                     hintText: 'Ask in Gofatho, Amharic, or English...',
                     border: OutlineInputBorder(),

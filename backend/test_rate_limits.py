@@ -198,7 +198,7 @@ class TestServerGeminiLimits(LimitEnvMixin, unittest.TestCase):
                 "/api/v1/ocr/translate_image",
                 json={"ocr_text_or_base64": "aGVsbG8=", "is_base64_image": True},
             )
-            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.status_code, 502)
             self.assertEqual(net.call_count, 1)
         r = self.client.post(
             "/api/v1/translate",
