@@ -17,6 +17,7 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
   final GofathoApiSyncService _api = GofathoApiSyncService();
   List<TranslationFeedback> _items = [];
   String _selectedWoreda = '';
+  bool _sending = false;
 
   @override
   void initState() {
@@ -26,7 +27,16 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
 
   Future<void> _loadFeedback() async {
     final rows = await GofathoDatabaseService.instance.getFeedbackList(woreda: _selectedWoreda);
-    setState(() => _items = rows);
+    if (mounted) setState(() => _items = rows);
+  }
+
+  Future<void> _send() async {
+    setState(() => _sending = true);
+    final result = await _api.sendPendingFeedback();
+    await _loadFeedback();
+    if (!mounted) return;
+    setState(() => _sending = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
   }
 
   @override
@@ -64,15 +74,7 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
               FilledButton.icon(
                 icon: const Icon(Icons.cloud_upload),
                 label: Text(widget.i18n.t('sync_btn')),
-                onPressed: () async {
-                  final count = await _api.syncPendingFeedbackToCloud();
-                  await _loadFeedback();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Sent $count suggestions')),
-                    );
-                  }
-                },
+                onPressed: _sending ? null : _send,
               ),
             ],
           ),
@@ -96,6 +98,15 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
                             label: Text(fb.isSample ? 'Example' : fb.woredaDialect, style: const TextStyle(fontSize: 11)),
                             visualDensity: VisualDensity.compact,
                           ),
+                          if (!fb.isSample) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                fb.syncedToCloud ? 'Sent' : 'Not sent yet',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
                           const Spacer(),
                           Text(fb.feedbackCode, style: const TextStyle(fontWeight: FontWeight.bold)),
                           IconButton(

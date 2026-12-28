@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import '../models/gofatho_models.dart';
+import 'bundled_database.dart';
 
 /// Reads the SQLite database bundled with the app: dictionary, phrasebook,
 /// textbook exercises, New Testament, grammar tables and the user's own suggestions.
@@ -11,27 +11,23 @@ class GofathoDatabaseService {
   static final GofathoDatabaseService instance = GofathoDatabaseService._internal();
   GofathoDatabaseService._internal();
 
-  Database? _db;
+  Future<Database>? _db;
 
-  Future<Database> get database async {
-    if (_db != null) return _db!;
-    _db = await _initDatabase();
-    return _db!;
-  }
+  /// The open database. Everyone who asks while it is being opened waits for the
+  /// same one, so that an update of the data never runs twice at once.
+  Future<Database> get database => _db ??= _open().onError((Object error, StackTrace stack) {
+        _db = null;
+        Error.throwWithStackTrace(error, stack);
+      });
 
-  Future<Database> _initDatabase() async {
-    final dbDir = await getDatabasesPath();
-    final dbPath = p.join(dbDir, 'gofatho_ai_master.sqlite');
-
-    final exists = await databaseExists(dbPath);
-    if (!exists) {
-      await Directory(p.dirname(dbPath)).create(recursive: true);
-      final data = await rootBundle.load('assets/gofatho_ai_master.sqlite');
-      final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      await File(dbPath).writeAsBytes(bytes, flush: true);
-    }
-    return openDatabase(dbPath, readOnly: false);
-  }
+  Future<Database> _open() async => openBundledDatabase(
+        path: p.join(await getDatabasesPath(), 'gofatho_ai_master.sqlite'),
+        version: bundledDataVersion,
+        loadBundled: () async {
+          final data = await rootBundle.load('assets/gofatho_ai_master.sqlite');
+          return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        },
+      );
 
   /// Strips common Gofatho nominal & verbal suffixes to uncover candidate roots for On-Device RAG
   static String stripGofathoSuffixes(String word) {
@@ -295,6 +291,17 @@ class GofathoDatabaseService {
       'synced_to_cloud': 0,
       'created_at': DateTime.now().toUtc().toIso8601String(),
     });
+  }
+
+  /// Remembers that the server has a suggestion, so it is not sent again.
+  Future<void> markFeedbackSent(int id) async {
+    final db = await database;
+    await db.update(
+      'translation_feedback',
+      {'synced_to_cloud': 1, 'status': 'Sent'},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   /// Searches the 75 Gofatho Consonant Gemination Minimal Pairs (`Minniyaanne Leppiya Qaalata`)

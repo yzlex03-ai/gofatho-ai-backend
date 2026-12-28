@@ -39,7 +39,7 @@ The app says this next to the text: every translation and chat answer carries a 
 
 - `flutter_app/`: the Android app (Flutter). Screens are in `lib/screens/`, the database and server clients in `lib/services/`, interface text in `lib/l10n/`.
 - `backend/`: the FastAPI server (`fastapi_rag_server.py`) and its tests. It also holds scripts for training speech and translation models, whose results are not used by the app.
-- `data/`: the SQLite database and its JSON sources. The build copies the database into the app.
+- `data/`: the SQLite database and its JSON sources. The build copies the database into the app. After changing it, copy it to `flutter_app/assets/` and set `bundledDataVersion` in `flutter_app/lib/services/bundled_database.dart`, so that people who already have the app get the new data. `backend/test_data_labels.py` fails until both are done, and names the value.
 - `phase10_deep_expansion/`: textbook and dissertation extracts.
 - [`README_CLOUD_DEPLOY.md`](README_CLOUD_DEPLOY.md): how to put the server online, and its request limits.
 - [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) and [`PLAY_STORE_LISTING.md`](PLAY_STORE_LISTING.md): drafts for the Google Play release.

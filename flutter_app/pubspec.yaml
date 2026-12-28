@@ -19,6 +19,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  # Lets the tests open real SQLite files. Not part of the app.
+  sqflite_common_ffi: ^2.3.3
 
 flutter:
   uses-material-design: true
