@@ -567,14 +567,14 @@ Always respond with a valid JSON object containing these exact keys:
     };
   }
 
-  /// Delta-syncs offline community translation corrections with `/api/v1/feedback`
-  Future<int> syncPendingFeedbackToCloud() async {
-    final allFeedback = await GofathoDatabaseService.instance.getFeedbackList();
-    final unsynced = allFeedback.where((f) => !f.syncedToCloud).toList();
-    if (unsynced.isEmpty) return 0;
+  /// Sends the suggestions the server does not have yet, and remembers each one it took.
+  Future<FeedbackSendResult> sendPendingFeedback() async {
+    final db = GofathoDatabaseService.instance;
+    final pending = (await db.getFeedbackList()).where((f) => !f.syncedToCloud).toList();
 
-    int syncedCount = 0;
-    for (final f in unsynced) {
+    var sent = 0;
+    var problem = '';
+    for (final f in pending) {
       try {
         final resp = await http
             .post(
@@ -591,11 +591,20 @@ Always respond with a valid JSON object containing these exact keys:
             )
             .timeout(renderColdStartTimeout);
         if (resp.statusCode == 200) {
-          syncedCount++;
+          await db.markFeedbackSent(f.id);
+          sent++;
+          continue;
         }
-      } catch (_) {}
+        problem = serverProblem(status: resp.statusCode);
+        // Only this suggestion was refused, so the next one may still go.
+        if (resp.statusCode == 413 || resp.statusCode == 422) continue;
+        break;
+      } catch (e) {
+        problem = serverProblem(error: e);
+        break;
+      }
     }
-    return syncedCount;
+    return FeedbackSendResult(sent: sent, waiting: pending.length - sent, problem: problem);
   }
 
   /// Calls Cloud `/api/v1/morph/analyze_sentence` (Phase I.2) or synthesizes a 4-tier
@@ -691,4 +700,19 @@ Always respond with a valid JSON object containing these exact keys:
       'tokens': tokensOut,
     };
   }
+}
+
+/// What came of sending the saved suggestions.
+class FeedbackSendResult {
+  final int sent;
+  final int waiting;
+  final String problem;
+  const FeedbackSendResult({required this.sent, required this.waiting, required this.problem});
+
+  /// One line for the user.
+  String get message => [
+        if (sent == 0 && waiting == 0) 'Nothing new to send.',
+        if (sent > 0) 'Sent $sent ${sent == 1 ? 'suggestion' : 'suggestions'}.',
+        if (waiting > 0) '$waiting still to send. $problem',
+      ].join(' ');
 }

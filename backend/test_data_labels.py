@@ -6,6 +6,7 @@ glosses (flutter_app/lib/models/gofatho_models.dart) against the shipped databas
 A gloss repeats the Gofa words it could not replace. A translation does not. If
 new rows are added to the database and these tests fail, update the app's rules.
 """
+import hashlib
 import os
 import re
 import sqlite3
@@ -14,6 +15,8 @@ from pathlib import Path
 
 ROOT = Path(os.path.dirname(os.path.abspath(__file__))).parent
 DB = ROOT / "data" / "gofatho_ai_master.sqlite"
+APP_DB = ROOT / "flutter_app" / "assets" / "gofatho_ai_master.sqlite"
+BUNDLED = ROOT / "flutter_app" / "lib" / "services" / "bundled_database.dart"
 MODELS = ROOT / "flutter_app" / "lib" / "models" / "gofatho_models.dart"
 
 
@@ -67,6 +70,20 @@ class TestTranslationLabels(unittest.TestCase):
 
     def test_only_the_eight_samples_ship_as_feedback(self):
         self.assertEqual(self.samples, [(i, 1) for i in range(1, 9)])
+
+
+class TestDataReachesTheApp(unittest.TestCase):
+    def test_the_app_and_the_server_ship_the_same_data(self):
+        self.assertEqual(APP_DB.read_bytes(), DB.read_bytes(), "Copy the new database to both places.")
+
+    def test_the_app_knows_when_its_data_changed(self):
+        digest = hashlib.sha256(APP_DB.read_bytes()).hexdigest()
+        self.assertIn(
+            f"const int bundledDataVersion = 0x{digest[:7]};",
+            BUNDLED.read_text(encoding="utf-8"),
+            "The database changed. Put the value above in bundled_database.dart, "
+            "or people who already have the app will keep the old data.",
+        )
 
 
 if __name__ == "__main__":
