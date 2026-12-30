@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Gofatho AI v5.0 — 5-Stage Deep Morphology-Aware Hybrid RAG & Post-Editing Engine
+Gofatho AI — 5-Stage Deep Morphology-Aware Hybrid RAG & Post-Editing Engine
 ================================================================================
 Pure Gofatho Language AI Chat Assistant Engine (Pure Gofatho Language Edition).
 Grounded in:

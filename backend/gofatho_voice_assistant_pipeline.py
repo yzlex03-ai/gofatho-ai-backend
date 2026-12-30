@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Gofatho AI v5.0 — End-to-End Offline & Cloud Voice Assistant Pipeline
+Gofatho AI — End-to-End Offline & Cloud Voice Assistant Pipeline
 ======================================================================
 Pure Gofatho Voice Assistant (ASR + Lexicon Hotword Rescoring + Deep RAG + Autosegmental VITS TTS).
 Grounded in:

@@ -13,8 +13,8 @@
   <key>CFBundleName</key>
   <string>gofatho_ai</string>
   <key>CFBundleShortVersionString</key>
-  <string>2.0.0</string>
+  <string>$(FLUTTER_BUILD_NAME)</string>
   <key>CFBundleVersion</key>
-  <string>2</string>
+  <string>$(FLUTTER_BUILD_NUMBER)</string>
 </dict>
 </plist>

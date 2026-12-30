@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Gofatho AI v6.0 — Official Sherpa-ONNX MMS-TTS Exporter (`facebook/mms-tts` -> `models/gof-script_latin`)
+Gofatho AI — Official Sherpa-ONNX MMS-TTS Exporter (`facebook/mms-tts` -> `models/gof-script_latin`)
 =========================================================================================================
 Fixes the 401/RepositoryNotFoundError caused by `facebook/mms-tts-gof`:
 In Meta's official `facebook/mms-tts` repository (https://huggingface.co/facebook/mms-tts) and the

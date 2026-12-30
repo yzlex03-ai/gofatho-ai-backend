@@ -34,7 +34,7 @@ void main() {
     });
   });
 
-  group('GofathoApiSyncService & SpeechService Configuration Tests (v6.2)', () {
+  group('GofathoApiSyncService & SpeechService Configuration Tests', () {
     test('Defaults to production Render backend URL and 35s cold-start timeout', () {
       final api = GofathoApiSyncService.instance;
       expect(api.baseUrl, equals('https://gofatho-ai-backend-1.onrender.com'));

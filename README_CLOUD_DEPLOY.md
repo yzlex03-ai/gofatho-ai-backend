@@ -8,7 +8,7 @@ app_port: 7860
 pinned: true
 ---
 
-# 🇪🇹 Gofatho AI — Cloud Hybrid RAG + Gemini 2.5 Flash Native Chat Server (v3.0)
+# 🇪🇹 Gofatho AI — Cloud Hybrid RAG + Gemini 2.5 Flash Native Chat Server
 
 This repository contains both:
 1. **Option A — Direct On-Device SQLite RAG + Gemini Native Chat** inside the Flutter Android/iOS Mobile App (`flutter_app/`) and Web Studio (`gofatho_ai_studio.html`), where the phone itself queries `gofatho_ai_master.sqlite` locally and connects directly to `gemini-2.5-flash`.

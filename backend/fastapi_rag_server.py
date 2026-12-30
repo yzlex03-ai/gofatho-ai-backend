@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Gofatho AI — Hybrid RAG, Morphological, Gemini 2.5 Native Chat & Voice API Server (v3.0)
-========================================================================================
+Gofatho AI — Hybrid RAG, Morphological, Gemini 2.5 Native Chat & Voice API Server
+=================================================================================
 Production FastAPI Backend supporting both:
   1. Hosted Cloud Deployment (Hugging Face Spaces Docker, Google Cloud Run, Render, Railway)
   2. Local / On-Premises Execution (Gofa Zone Education Bureau / Sawla Offline Server)
@@ -28,6 +28,7 @@ from morphological_analyzer import GofathoMorphologicalAnalyzer, GofathoScriptTr
 import supplementary_tables
 import rate_limits
 import request_safety as limits
+from server_version import VERSION
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -55,7 +56,7 @@ app = FastAPI(
         "7,931 Quad-Parallel Bible Verses, 22,017 Audio Slices), Google Gemini 2.5 Flash, "
         "NLLB-200 LoRA, and Meta MMS-ASR/TTS."
     ),
-    version="6.2.2",
+    version=VERSION,
 )
 
 _raw_origins = os.environ.get(
@@ -650,7 +651,8 @@ def health_check(request: Request):
         "fts5_indexes_ready": fts_counts.get("dictionary_fts", 0) > 0,
         "fts5_index_counts": fts_counts,
         "observability": observability.snapshot(),
-        "engine": "Gofatho AI Hybrid RAG + FTS5 BM25 + Gemini 2.5 Native Chat + FST Production Server v6.2.2",
+        "version": VERSION,
+        "engine": f"Gofatho AI Hybrid RAG + FTS5 BM25 + Gemini 2.5 Native Chat + FST Production Server v{VERSION}",
         "database_counts": counts,
         "supported_languages": ["gof_Latn", "gof_Ethi", "amh_Ethi", "eng_Latn"],
         "gemini_rag_ready": db_ready,
@@ -1780,7 +1782,7 @@ def export_nllb_retraining_jsonl(_admin: str = Depends(verify_admin_api_key)):
 
 
 # =========================================================================
-# PHASE 10 / v5.0 PURE GOFATHO AI: DEEP MORPHOLOGY-AWARE HYBRID RAG CHAT & VOICE ASSISTANT
+# PHASE 10: PURE GOFATHO AI: DEEP MORPHOLOGY-AWARE HYBRID RAG CHAT & VOICE ASSISTANT
 # =========================================================================
 from gofatho_deep_rag_engine import GofathoDeepRAGEngine
 from gofatho_voice_assistant_pipeline import GofathoVoiceAssistantPipeline
