@@ -150,6 +150,10 @@ jobs:
         env:
           IMAGE: ${{ matrix.image }}
         run: |
+          # Both tools have to look for the phone in the same folder.
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
@@ -160,6 +164,10 @@ jobs:
 
       - name: Open every tab
         run: scripts/try_on_emulator.sh app-x86_64-release.apk pictures
+
+      - name: Show what the emulator said
+        if: failure()
+        run: tail -60 emulator.log
 
       - name: Keep the pictures
         if: always()

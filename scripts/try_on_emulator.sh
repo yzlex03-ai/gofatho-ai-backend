@@ -28,6 +28,18 @@ for name in translator dictionary bible chat quiz feedback; do
   adb shell input tap $((width * (2 * tab - 1) / 12)) "$y"
   sleep 6
   adb exec-out screencap -p > "$OUT/$tab-$name.png"
+  adb shell uiautomator dump /sdcard/screen.xml > /dev/null
+  adb shell cat /sdcard/screen.xml > "$OUT/$tab-$name.xml"
+  echo "== $name"
+  python3 - "$OUT/$tab-$name.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+for node in ET.parse(sys.argv[1]).iter("node"):
+    words = node.get("text") or node.get("content-desc")
+    if words:
+        print(node.get("bounds"), words.replace("\n", " / ")[:150])
+PY
   tab=$((tab + 1))
 done
 
