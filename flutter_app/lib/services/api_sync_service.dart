@@ -172,7 +172,7 @@ Always respond with a valid JSON object containing these exact keys:
           'reachable': true,
           'status': body['status'] ?? 'ok',
           'db_ready': body['db_ready'] ?? true,
-          'engine': body['engine'] ?? 'Gofatho AI FastAPI v6.2',
+          'engine': body['engine'] ?? 'Gofatho AI server',
         };
       }
     } catch (_) {}

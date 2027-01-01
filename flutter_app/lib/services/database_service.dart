@@ -367,7 +367,7 @@ class GofathoDatabaseService {
     }
   }
 
-  /// Searches the 3,480 Pre-Generated Forward FST Verb Conjugations & Noun Declensions (v6.1)
+  /// Searches the 3,480 Pre-Generated Forward FST Verb Conjugations & Noun Declensions
   Future<List<Map<String, dynamic>>> searchFstInflections({String query = '', int limit = 60}) async {
     final db = await database;
     try {
@@ -387,7 +387,7 @@ class GofathoDatabaseService {
     }
   }
 
-  /// Searches the 615 Sellassie Cheru (2015) IGT & Forward FST SOV Sentences (v6.1)
+  /// Searches the 615 Sellassie Cheru (2015) IGT & Forward FST SOV Sentences
   Future<List<Map<String, dynamic>>> searchIgtSentences({String query = '', int limit = 50}) async {
     final db = await database;
     try {

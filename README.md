@@ -63,7 +63,11 @@ flutter test
 # The server (Python 3.11)
 cd backend
 pip install -r requirements.txt httpx
-python -m unittest test_gofatho_backend_baseline test_rate_limits test_data_labels
+python -m unittest test_gofatho_backend_baseline test_rate_limits test_request_safety test_data_labels test_version
 ```
+
+## Releasing a new version
+
+The version is the `version:` line in `flutter_app/pubspec.yaml`, for example `1.2.3+45`: the version people see, then a build number. Google Play accepts an update only with a higher build number than every one before it. Set the first part in `backend/server_version.py` too. Android, iOS, the server and the names of the downloads all read it from there, and the checks fail if the two differ or the number is repeated elsewhere.
 
 Without a signing key in the repository's secrets, the build signs the app with a debug key. Google Play does not accept that build, and a phone that has it installed must remove it before installing the Play version.

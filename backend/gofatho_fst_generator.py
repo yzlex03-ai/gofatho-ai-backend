@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Gofatho AI v6.0 — Deterministic Forward Finite-State Transducer (FST)
+Gofatho AI — Deterministic Forward Finite-State Transducer (FST)
 Morphological Conjugator, Noun Decliner & SOV Sentence Synthesizer
 ======================================================================
 Module: `gofatho_fst_generator.py`

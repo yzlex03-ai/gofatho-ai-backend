@@ -42,6 +42,11 @@ jobs:
           fi
           ls -lh flutter_app/assets/gofatho_ai_master.sqlite
 
+      - name: Read the version from pubspec.yaml
+        id: app
+        run: |
+          sed -n 's/^version: *\([^+]*\)+\(.*\)$/name=\1\ncode=\2/p' flutter_app/pubspec.yaml | tee -a "$GITHUB_OUTPUT"
+
       - name: 5. Configure Optional Release Keystore (Fallback to Debug Signing if Unset)
         working-directory: flutter_app/android
         env:
@@ -81,10 +86,18 @@ jobs:
         run: |
           flutter build appbundle --release
 
+      - name: Check that the built app carries that version
+        env:
+          EXPECTED: "versionCode='${{ steps.app.outputs.code }}' versionName='${{ steps.app.outputs.name }}'"
+        run: |
+          aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          "$aapt2" dump badging flutter_app/build/app/outputs/flutter-apk/app-release.apk | head -1 | tee package.txt
+          grep -qF "$EXPECTED" package.txt
+
       - name: 9. Upload Installable Android APKs (Universal + arm64-v8a + armeabi-v7a)
         uses: actions/upload-artifact@v4
         with:
-          name: Gofatho-AI-Android-APKs-v6.2.2
+          name: Gofatho-AI-Android-APKs-v${{ steps.app.outputs.name }}
           path: |
             flutter_app/build/app/outputs/flutter-apk/app-release.apk
             flutter_app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -94,6 +107,6 @@ jobs:
       - name: 10. Upload Google Play Store Bundle (.aab)
         uses: actions/upload-artifact@v4
         with:
-          name: Gofatho-AI-GooglePlay-AAB-v6.2.2
+          name: Gofatho-AI-GooglePlay-AAB-v${{ steps.app.outputs.name }}
           path: flutter_app/build/app/outputs/bundle/release/app-release.aab
           retention-days: 90

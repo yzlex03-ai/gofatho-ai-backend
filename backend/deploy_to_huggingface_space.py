@@ -3,7 +3,7 @@
 Gofatho AI — Phase 5B: 1-Click Automated Hugging Face Spaces Cloud Deployer
 ===========================================================================
 Creates or updates a free 16 GB RAM Docker Space on Hugging Face Spaces
-(`https://<username>-gofatho-ai.hf.space`), uploads the complete FastAPI v3.1
+(`https://<username>-gofatho-ai.hf.space`), uploads the complete FastAPI
 server + `gofatho_ai_master.sqlite` database + `Dockerfile`, and optionally
 injects `GEMINI_API_KEY` into the Space's encrypted secrets.
 """
@@ -13,6 +13,8 @@ import shutil
 import tempfile
 import argparse
 from typing import Optional
+
+from server_version import VERSION
 
 
 def deploy_gofatho_to_hf_space(
@@ -58,12 +60,12 @@ def deploy_gofatho_to_hf_space(
             db_src = os.path.join(repo_root, "flutter_app/assets/gofatho_ai_master.sqlite")
         shutil.copy(db_src, os.path.join(stage_dir, "data/gofatho_ai_master.sqlite"))
 
-        print(f"[3/4] Uploading FastAPI v3.1 + gofatho_ai_master.sqlite to {repo_id}...")
+        print(f"[3/4] Uploading the server v{VERSION} + gofatho_ai_master.sqlite to {repo_id}...")
         api.upload_folder(
             folder_path=stage_dir,
             repo_id=repo_id,
             repo_type="space",
-            commit_message="Deploy Gofatho AI Hybrid RAG + Gemini 2.5 Flash + Gemination v3.1 Server",
+            commit_message=f"Deploy Gofatho AI server v{VERSION}",
         )
 
     print(f"[4/4] Deployment triggered! Live HTTPS API endpoint: {live_url}")

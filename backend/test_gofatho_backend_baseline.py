@@ -74,6 +74,7 @@ os.environ["GOFATHO_RATE_LIMIT_PER_MIN"] = "60"
 
 from fastapi.testclient import TestClient
 import fastapi_rag_server as srv
+from server_version import VERSION
 import gofatho_fst_generator as fst
 import morphological_analyzer as ma
 
@@ -619,11 +620,6 @@ class TestPhaseFDictionaryFSTOmetoAndAudioBibleUX(unittest.TestCase):
             self.assertIn("Clipboard.setData", code, f"Missing Clipboard.setData in {fn}")
             self.assertNotIn("onPressed: () {}", code, f"No-op button found in {fn}")
 
-        pub_p = os.path.join(SRC_DIR, "flutter_app", "pubspec.yaml")
-        with open(pub_p, encoding="utf-8") as f:
-            pub_code = f.read()
-        self.assertTrue("version: 6.2.1+22" in pub_code or "version: 6.2.2+23" in pub_code)
-
 
 
 
@@ -764,7 +760,7 @@ class TestPhaseHConcurrencyFTS5SyncAndReleaseAudit(unittest.TestCase):
             statuses = list(pool.map(run_req, range(32)))
         self.assertTrue(all(s == 200 for s in statuses), f"Non-200 status in concurrent batch: {statuses}")
 
-    def test_dockerfile_and_ci_workflow_build_all_four_fts5_tables_and_v6_2_1_tags(self):
+    def test_dockerfile_and_ci_workflow_build_all_four_fts5_tables_and_name_downloads_by_version(self):
         df_p = os.path.join(SRC_DIR, "Dockerfile")
         with open(df_p, encoding="utf-8") as f:
             df_txt = f.read()
@@ -775,14 +771,15 @@ class TestPhaseHConcurrencyFTS5SyncAndReleaseAudit(unittest.TestCase):
         wf_p = os.path.join(SRC_DIR, ".github", "workflows", "build_apk.yml")
         with open(wf_p, encoding="utf-8") as f:
             wf_txt = f.read()
-        self.assertTrue("Gofatho-AI-Android-APKs-v6.2." in wf_txt)
-        self.assertTrue("Gofatho-AI-GooglePlay-AAB-v6.2." in wf_txt)
+        self.assertIn("Gofatho-AI-Android-APKs-v${{ steps.app.outputs.name }}", wf_txt)
+        self.assertIn("Gofatho-AI-GooglePlay-AAB-v${{ steps.app.outputs.name }}", wf_txt)
 
-    def test_openapi_version_matches_v6_2_1_release_candidate(self):
-        self.assertIn(srv.app.version, ("6.2.1", "6.2.2"))
+    def test_the_server_reports_its_version(self):
+        self.assertEqual(srv.app.version, VERSION)
         rh = self.client.get("/api/v1/health")
         self.assertEqual(rh.status_code, 200)
-        self.assertTrue("v6.2.1" in rh.json().get("engine", "") or "v6.2.2" in rh.json().get("engine", ""))
+        self.assertEqual(rh.json()["version"], VERSION)
+        self.assertIn(f"v{VERSION}", rh.json()["engine"])
 
 
 
@@ -890,16 +887,6 @@ class TestPhaseJFlutterSOVAnalyzerCardAndFavoritesManager(unittest.TestCase):
         self.assertIn("Bookmark Favorite Headword", code)
         self.assertIn("Bookmark Favorite Phrase", code)
 
-    def test_flutter_version_bumped_to_6_2_2_plus_23_across_manifests(self):
-        pub_p = os.path.join(SRC_DIR, "flutter_app", "pubspec.yaml")
-        with open(pub_p, encoding="utf-8") as f:
-            self.assertIn("version: 6.2.2+23", f.read())
-        grad_p = os.path.join(SRC_DIR, "flutter_app", "android", "app", "build.gradle")
-        with open(grad_p, encoding="utf-8") as f:
-            g_txt = f.read()
-            self.assertIn("versionCode 23", g_txt)
-            self.assertIn("6.2.2", g_txt)
-
 
 
 
@@ -988,22 +975,6 @@ class TestPhaseLReleaseCandidateV622AndPhoneDeployerAudit(unittest.TestCase):
         srv.rate_limiter.reset()
         srv.observability.reset_cache()
         self.client = TestClient(srv.app)
-
-    def test_backend_and_flutter_manifests_are_synchronized_at_v6_2_2(self):
-        self.assertEqual(srv.app.version, "6.2.2")
-        rh = self.client.get("/api/v1/health")
-        self.assertEqual(rh.status_code, 200)
-        self.assertIn("v6.2.2", rh.json().get("engine", ""))
-
-        pub_p = os.path.join(SRC_DIR, "flutter_app", "pubspec.yaml")
-        with open(pub_p, encoding="utf-8") as f:
-            self.assertIn("version: 6.2.2+23", f.read())
-
-        wf_p = os.path.join(SRC_DIR, ".github", "workflows", "build_apk.yml")
-        with open(wf_p, encoding="utf-8") as f:
-            wf_txt = f.read()
-        self.assertIn("Gofatho-AI-Android-APKs-v6.2.2", wf_txt)
-        self.assertIn("Gofatho-AI-GooglePlay-AAB-v6.2.2", wf_txt)
 
     def test_phone_colab_github_deployer_notebook_is_bundled_and_secret_free(self):
         import json, re
