@@ -49,7 +49,7 @@ class _CommunityFeedbackScreenState extends State<CommunityFeedbackScreen> {
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
-                  value: _selectedWoreda,
+                  initialValue: _selectedWoreda,
                   decoration: const InputDecoration(
                     labelText: 'Filter by Gofa Zone Woreda',
                     border: OutlineInputBorder(),

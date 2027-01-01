@@ -294,17 +294,20 @@ class _QuizOcrOmetoScreenState extends State<QuizOcrOmetoScreen> {
                     style: const TextStyle(
                         fontSize: 15, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
-                ...opts.map((opt) => RadioListTile<String>(
-                      title: Text(opt),
-                      value: opt,
-                      groupValue: _selectedAnswer,
-                      onChanged: (v) {
-                        setState(() {
-                          _selectedAnswer = v;
-                          if (v == q['ans']) _quizScore++;
-                        });
-                      },
-                    )),
+                RadioGroup<String>(
+                  groupValue: _selectedAnswer,
+                  onChanged: (v) {
+                    setState(() {
+                      _selectedAnswer = v;
+                      if (v == q['ans']) _quizScore++;
+                    });
+                  },
+                  child: Column(
+                    children: [
+                      for (final opt in opts) RadioListTile<String>(title: Text(opt), value: opt),
+                    ],
+                  ),
+                ),
                 if (_selectedAnswer != null) ...[
                   const Divider(),
                   Text('Explanation: ${q['exp']}',

@@ -129,32 +129,36 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
   void _showCitationDetailModal(Map<String, String> cit) {
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.menu_book),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${cit['category'] ?? 'Source'} • ${cit['id'] ?? ''}',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      // Keeps the last line clear of Android's navigation bar.
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.menu_book),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${cit['category'] ?? 'Source'} • ${cit['id'] ?? ''}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(cit['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-            const SizedBox(height: 6),
-            Text(cit['excerpt'] ?? '', style: const TextStyle(fontSize: 13)),
-            const Divider(height: 20),
-            Text('Source: ${cit['source'] ?? 'Gofatho AI data'}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey)),
-          ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(cit['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              const SizedBox(height: 6),
+              Text(cit['excerpt'] ?? '', style: const TextStyle(fontSize: 13)),
+              const Divider(height: 20),
+              Text('Source: ${cit['source'] ?? 'Gofatho AI data'}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ],
+          ),
         ),
       ),
     );
@@ -168,87 +172,91 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Suggest a better translation',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: corrCtrl,
-              maxLength: maxTextLength,
-              buildCounter: countWhenNearlyFull,
-              decoration: const InputDecoration(
-                labelText: 'Your translation',
-                border: OutlineInputBorder(),
+      // Keeps the last line clear of Android's navigation bar.
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Suggest a better translation',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: selectedWoreda,
-              items: const [
-                DropdownMenuItem(value: 'Sawula Town', child: Text('Sawula Town')),
-                DropdownMenuItem(value: 'Bulqi (Geze Gofa)', child: Text('Bulqi (Geze Gofa)')),
-                DropdownMenuItem(value: 'Laha (Melekoza)', child: Text('Laha (Melekoza)')),
-                DropdownMenuItem(value: 'Beto (Zala)', child: Text('Beto (Zala)')),
-                DropdownMenuItem(value: 'Demba Gofa', child: Text('Demba Gofa')),
-                DropdownMenuItem(value: 'Oyda Woreda', child: Text('Oyda Woreda')),
-              ],
-              onChanged: (v) => selectedWoreda = v ?? 'Sawula Town',
-              decoration: const InputDecoration(
-                labelText: 'Speaker Woreda / Dialect',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 12),
+              TextField(
+                controller: corrCtrl,
+                maxLength: maxTextLength,
+                buildCounter: countWhenNearlyFull,
+                decoration: const InputDecoration(
+                  labelText: 'Your translation',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: noteCtrl,
-              maxLength: maxTextLength,
-              buildCounter: countWhenNearlyFull,
-              decoration: const InputDecoration(
-                labelText: 'Linguistic / Cultural Note (Optional)',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: selectedWoreda,
+                items: const [
+                  DropdownMenuItem(value: 'Sawula Town', child: Text('Sawula Town')),
+                  DropdownMenuItem(value: 'Bulqi (Geze Gofa)', child: Text('Bulqi (Geze Gofa)')),
+                  DropdownMenuItem(value: 'Laha (Melekoza)', child: Text('Laha (Melekoza)')),
+                  DropdownMenuItem(value: 'Beto (Zala)', child: Text('Beto (Zala)')),
+                  DropdownMenuItem(value: 'Demba Gofa', child: Text('Demba Gofa')),
+                  DropdownMenuItem(value: 'Oyda Woreda', child: Text('Oyda Woreda')),
+                ],
+                onChanged: (v) => selectedWoreda = v ?? 'Sawula Town',
+                decoration: const InputDecoration(
+                  labelText: 'Speaker Woreda / Dialect',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Save'),
-                onPressed: () async {
-                  await GofathoDatabaseService.instance.insertFeedbackOffline(
-                    sourceText: _inputCtrl.text.trim(),
-                    sourceLang: _srcLang,
-                    targetLang: _tgtLang,
-                    initialAiOutput: _translatedText,
-                    suggestedCorrection: corrCtrl.text.trim(),
-                    fidelScript: GofathoG2PTransliterator.latinToFidel(corrCtrl.text.trim()),
-                    woredaDialect: selectedWoreda,
-                    contributorRole: 'App user',
-                    domainCategory: 'Mobile Translator',
-                    linguisticNote: noteCtrl.text.trim(),
-                  );
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Saved on this phone. Open Feedback to send it.')),
+              const SizedBox(height: 10),
+              TextField(
+                controller: noteCtrl,
+                maxLength: maxTextLength,
+                buildCounter: countWhenNearlyFull,
+                decoration: const InputDecoration(
+                  labelText: 'Linguistic / Cultural Note (Optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: const Text('Save'),
+                  onPressed: () async {
+                    await GofathoDatabaseService.instance.insertFeedbackOffline(
+                      sourceText: _inputCtrl.text.trim(),
+                      sourceLang: _srcLang,
+                      targetLang: _tgtLang,
+                      initialAiOutput: _translatedText,
+                      suggestedCorrection: corrCtrl.text.trim(),
+                      fidelScript: GofathoG2PTransliterator.latinToFidel(corrCtrl.text.trim()),
+                      woredaDialect: selectedWoreda,
+                      contributorRole: 'App user',
+                      domainCategory: 'Mobile Translator',
+                      linguisticNote: noteCtrl.text.trim(),
                     );
-                  }
-                },
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Saved on this phone. Open Feedback to send it.')),
+                      );
+                    }
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

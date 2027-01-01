@@ -48,13 +48,13 @@ The app says this next to the text: every translation and chat answer carries a 
 
 Every pull request runs two workflows:
 
-- **Build Gofatho AI Android APK & Google Play AAB** checks and tests the app, then builds it. To try the app, open the finished run under **Actions**, download the APK archive and install `app-arm64-v8a-release.apk`.
+- **Build Gofatho AI Android APK & Google Play AAB** checks and tests the app, builds it, and starts it on emulators with Android 7 and Android 16. Pictures of every tab are kept with the run. To try the app, open the finished run under **Actions**, download the APK archive and install `app-arm64-v8a-release.apk`.
 - **Test the server** runs the server tests against the shipped database and against a small one built from the JSON files.
 
 To run them on your own computer:
 
 ```bash
-# The app (Flutter 3.24.3)
+# The app (Flutter 3.50.4)
 cd flutter_app
 flutter pub get
 flutter analyze --no-fatal-infos
@@ -69,5 +69,7 @@ python -m unittest test_gofatho_backend_baseline test_rate_limits test_request_s
 ## Releasing a new version
 
 The version is the `version:` line in `flutter_app/pubspec.yaml`, for example `1.2.3+45`: the version people see, then a build number. Google Play accepts an update only with a higher build number than every one before it. Set the first part in `backend/server_version.py` too. Android, iOS, the server and the names of the downloads all read it from there, and the checks fail if the two differ or the number is repeated elsewhere.
+
+The app runs on Android 7.0 and newer, and is built for Android 16 (`targetSdk` in `flutter_app/android/app/build.gradle`). Google Play asks for a newer one every August and refuses updates without it: see [the current rule](https://developer.android.com/google/play/requirements/target-sdk).
 
 Without a signing key in the repository's secrets, the build signs the app with a debug key. Google Play does not accept that build, and a phone that has it installed must remove it before installing the Play version.

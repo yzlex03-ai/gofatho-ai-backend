@@ -29,8 +29,8 @@ class TestOneVersion(unittest.TestCase):
 
     def test_android_and_ios_read_it_from_the_pubspec(self):
         gradle = read("flutter_app/android/app/build.gradle")
-        self.assertIn("versionCode flutter.versionCode", gradle)
-        self.assertIn("versionName flutter.versionName", gradle)
+        self.assertIn("versionCode = flutter.versionCode", gradle)
+        self.assertIn("versionName = flutter.versionName", gradle)
         plist = read("flutter_app/ios/Runner/Info.plist")
         self.assertIn("<string>$(FLUTTER_BUILD_NAME)</string>", plist)
         self.assertIn("<string>$(FLUTTER_BUILD_NUMBER)</string>", plist)

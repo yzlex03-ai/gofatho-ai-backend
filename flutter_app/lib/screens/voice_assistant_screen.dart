@@ -59,32 +59,36 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen> {
   void _showCitationDetailModal(Map<String, String> cit) {
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.menu_book),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${cit['category'] ?? 'Source'} • ${cit['id'] ?? ''}',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      // Keeps the last line clear of Android's navigation bar.
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.menu_book),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${cit['category'] ?? 'Source'} • ${cit['id'] ?? ''}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(cit['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-            const SizedBox(height: 6),
-            Text(cit['excerpt'] ?? '', style: const TextStyle(fontSize: 13)),
-            const Divider(height: 20),
-            Text('Source: ${cit['source'] ?? 'Gofatho AI data'}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey)),
-          ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(cit['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              const SizedBox(height: 6),
+              Text(cit['excerpt'] ?? '', style: const TextStyle(fontSize: 13)),
+              const Divider(height: 20),
+              Text('Source: ${cit['source'] ?? 'Gofatho AI data'}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ],
+          ),
         ),
       ),
     );
