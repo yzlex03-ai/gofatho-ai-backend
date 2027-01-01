@@ -69,7 +69,7 @@ class _GofathoAIAppState extends State<GofathoAIApp> {
       theme: ThemeData(
         colorScheme: lightScheme,
         useMaterial3: true,
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           elevation: 1.5,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
@@ -77,7 +77,7 @@ class _GofathoAIAppState extends State<GofathoAIApp> {
       darkTheme: ThemeData(
         colorScheme: darkScheme,
         useMaterial3: true,
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           elevation: 1.5,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
@@ -119,16 +119,22 @@ class _GofathoAIAppState extends State<GofathoAIApp> {
             ),
           ],
         ),
-        body: IndexedStack(
-          index: _selectedIndex,
-          children: [
-            TranslatorScreen(i18n: i18n),
-            DictionaryAndPhrasebookScreen(i18n: i18n),
-            AudioBibleScreen(i18n: i18n),
-            VoiceAssistantScreen(i18n: i18n),
-            QuizOcrOmetoScreen(i18n: i18n),
-            CommunityFeedbackScreen(i18n: i18n),
-          ],
+        // Since Android 15 the app is drawn behind the system bars. Scaffold keeps clear of
+        // those at the top and bottom, and this does the same at the sides of a turned phone.
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: IndexedStack(
+            index: _selectedIndex,
+            children: [
+              TranslatorScreen(i18n: i18n),
+              DictionaryAndPhrasebookScreen(i18n: i18n),
+              AudioBibleScreen(i18n: i18n),
+              VoiceAssistantScreen(i18n: i18n),
+              QuizOcrOmetoScreen(i18n: i18n),
+              CommunityFeedbackScreen(i18n: i18n),
+            ],
+          ),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _selectedIndex,

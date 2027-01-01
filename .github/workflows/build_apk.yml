@@ -28,10 +28,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Set up Flutter 3.24 Stable
+      - name: 3. Set up Flutter 3.50 Stable
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.3'
+          flutter-version: '3.50.4'
           channel: 'stable'
           cache: true
 
@@ -86,13 +86,23 @@ jobs:
         run: |
           flutter build appbundle --release
 
-      - name: Check that the built app carries that version
+      - name: Check the version and Google Play's rules on the built app
         env:
           EXPECTED: "versionCode='${{ steps.app.outputs.code }}' versionName='${{ steps.app.outputs.name }}'"
         run: |
           aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
-          "$aapt2" dump badging flutter_app/build/app/outputs/flutter-apk/app-release.apk | head -1 | tee package.txt
+          "$aapt2" dump badging flutter_app/build/app/outputs/flutter-apk/app-release.apk > package.txt
+          grep -E "^(package|minSdkVersion|sdkVersion|targetSdkVersion|uses-permission)" package.txt
           grep -qF "$EXPECTED" package.txt
+          grep -qF "targetSdkVersion:'36'" package.txt
+          # Phones with 16 KB memory pages need native code laid out for them.
+          unzip -q -o flutter_app/build/app/outputs/flutter-apk/app-release.apk 'lib/*' -d apk-libs
+          find apk-libs -name '*.so' | sort
+          for so in apk-libs/lib/arm64-v8a/*.so apk-libs/lib/x86_64/*.so; do
+            for align in $(readelf -lW "$so" | awk '$1 == "LOAD" { print $NF }'); do
+              if (( align < 16384 )); then echo "$so is not ready for 16 KB pages"; exit 1; fi
+            done
+          done
 
       - name: 9. Upload Installable Android APKs (Universal + arm64-v8a + armeabi-v7a)
         uses: actions/upload-artifact@v4
@@ -110,3 +120,53 @@ jobs:
           name: Gofatho-AI-GooglePlay-AAB-v${{ steps.app.outputs.name }}
           path: flutter_app/build/app/outputs/bundle/release/app-release.aab
           retention-days: 90
+
+      - name: 11. Hand the app to the emulator test
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-for-emulator
+          path: flutter_app/build/app/outputs/flutter-apk/app-x86_64-release.apk
+          retention-days: 1
+
+  try-on-emulator:
+    name: Try the app on Android ${{ matrix.android }}
+    needs: build-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: '7', image: 'system-images;android-24;default;x86_64' }
+          - { android: '16', image: 'system-images;android-36;google_apis;x86_64' }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-for-emulator
+
+      - name: Start the emulator
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null || true
+          echo no | "$tools/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+
+      - name: Open every tab
+        run: scripts/try_on_emulator.sh app-x86_64-release.apk pictures
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-android-${{ matrix.android }}
+          path: |
+            pictures
+            emulator.log
+          retention-days: 14

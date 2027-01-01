@@ -1,15 +1,7 @@
 plugins {
     id "com.android.application"
-    id "kotlin-android"
+    // The Flutter plugin has to come after the Android one. It also brings in Kotlin.
     id "dev.flutter.flutter-gradle-plugin"
-}
-
-def localProperties = new Properties()
-def localPropertiesFile = rootProject.file('local.properties')
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.withReader('UTF-8') { reader ->
-        localProperties.load(reader)
-    }
 }
 
 def keystoreProperties = new Properties()
@@ -21,60 +13,59 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace "et.gofazone.gofatho_ai"
-    compileSdk 34
+    namespace = "et.gofazone.gofatho_ai"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = '17'
-    }
-
-    sourceSets {
-        main.java.srcDirs += 'src/main/kotlin'
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
-        applicationId "et.gofazone.gofatho_ai"
-        minSdkVersion 21
-        targetSdkVersion 34
+        applicationId = "et.gofazone.gofatho_ai"
+        // Android 7.0, the oldest version this Flutter supports.
+        minSdk = flutter.minSdkVersion
+        // Google Play's rule changes every August. See "Releasing a new version" in README.md.
+        targetSdk = 36
         // Both come from the version line in pubspec.yaml.
-        versionCode flutter.versionCode
-        versionName flutter.versionName
-        multiDexEnabled true
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
     }
 
     signingConfigs {
         release {
             if (keystorePropertiesFile.exists()) {
-                keyAlias keystoreProperties['keyAlias']
-                keyPassword keystoreProperties['keyPassword']
-                storeFile file(keystoreProperties['storeFile'])
-                storePassword keystoreProperties['storePassword']
+                keyAlias = keystoreProperties['keyAlias']
+                keyPassword = keystoreProperties['keyPassword']
+                storeFile = file(keystoreProperties['storeFile'])
+                storePassword = keystoreProperties['storePassword']
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled false
-            shrinkResources false
+            signingConfig = keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled = false
+            shrinkResources = false
         }
         debug {
-            applicationIdSuffix ".debug"
-            debuggable true
+            applicationIdSuffix = ".debug"
         }
     }
 
-    aaptOptions {
-        noCompress 'sqlite', 'onnx', 'ort', 'tflite', 'json', 'txt'
+    androidResources {
+        noCompress 'sqlite'
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
 flutter {
-    source '../..'
+    source = '../..'
 }
